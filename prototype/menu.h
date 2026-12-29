@@ -32,9 +32,11 @@ static void Row(const std::string& name,bool open,float x,float y){
   if(open)Line({0,.5f,.35f,.9f,1,0},x,y+5,14,13,3,0x7BE08A); else { Shape({x,y+10,x+14,y+10,x+14,y+20,x,y+20},0xE0707A,100); Line({0,1,0,.4f,.3f,0,.7f,0,1,.4f,1,1},x+3,y+3,8,8,2,0xE0707A); }
   Text(name,x+24,y,270,16,open?"#FFFFFF":"#8FA3BF"); }
 static const char* DIMS[][2]={{"Fluffy","Fluffy"},{"Heavy","Heavy"},{"SlowMo","Slow Motion"},{"ReverseGrav","Reverse Gravity"}};
-static void DrawTracker(){ texts=0; const float x=70; float y=112; Shape({x-22,y-14,x+318,y-18,x+322,y+506,x-18,y+510},0x0A1430,78);
-  Text("DIMENSIONS",x,y,290,20,"#9CCBFF"); y+=32; for(auto& d:DIMS){ Row(d[1],!lockedDims.count(d[0]),x,y); y+=25; }
-  y+=10; Text("PUZZLE ELEMENTS",x,y,290,20,"#9CCBFF"); y+=32; for(auto k:CATS){ Row(CatName(k),!locks.count(k),x,y); y+=25; } }
+// The panel is as high as its rows need. More rows than fit at the normal distance move closer together, so it always ends above the bottom of the blueprint.
+static void DrawTracker(){ texts=0; const float x=70; float y=112; const int rows=int(sizeof(DIMS)/sizeof(DIMS[0])+sizeof(CATS)/sizeof(CATS[0])); const float step=std::min(25.f,(622-y-74)/rows),end=y+74+rows*step+10;
+  Shape({x-22,y-14,x+318,y-18,x+322,end-4,x-18,end},0x0A1430,78);
+  Text("DIMENSIONS",x,y,290,20,"#9CCBFF"); y+=32; for(auto& d:DIMS){ Row(d[1],!lockedDims.count(d[0]),x,y); y+=step; }
+  y+=10; Text("PUZZLE ELEMENTS",x,y,290,20,"#9CCBFF"); y+=32; for(auto k:CATS){ Row(CatName(k),!locks.count(k),x,y); y+=step; } }
 static bool Open(u32 hud,const char* name,u32& movie){ Prop p; u32 a; if(!Resolve(hud,name,p,a))return false; movie=Rd<u32>(a); return Alive(movie)&&Resolve(movie,"bMovieIsOpen",p,a)&&(Rd<u32>(a)&p.mask); }
 // ---- every level on one screen, instead of the game's list that shows one level at a time ----
 struct Spot{ std::string map; float x,y,w; int col; }; static std::vector<Spot> spots; static int chosen=-1; static bool byKeys; static std::string hint;
