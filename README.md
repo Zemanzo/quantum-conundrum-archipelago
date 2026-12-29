@@ -17,3 +17,6 @@ This is an early test version, and it is not affiliated with the makers of the g
 - `check_public.py`: run before every push. It checks every file in the whole history against the game's own files, and for private details.
 
 While the mod is installed, the game uses its own save folder, and it doesn't write to Steam Cloud, achievements or leaderboards.
+
+## License
+The code in this repository is under the [MIT License](LICENSE). That does not cover Quantum Conundrum itself, which belongs to its owners.

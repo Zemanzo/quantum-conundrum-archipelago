@@ -1,6 +1,6 @@
 # Builds the release zip from the current mod and world: bash build.sh <version>
 set -e; cd "$(dirname "$0")"; V=${1:-test}; rm -f pack/dinput8.dll; mkdir -p pack
-cp ../prototype/out/dinput8.dll install.ps1 install.bat uninstall.bat README.txt pack/
+cp ../prototype/out/dinput8.dll install.ps1 install.bat uninstall.bat README.txt pack/; cp ../LICENSE pack/LICENSE.txt
 (cd ../apworld && python build.py ../release/pack)
 python - "$V" <<'P'
 import sys, zipfile, os

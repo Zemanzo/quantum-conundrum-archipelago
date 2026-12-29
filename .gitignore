@@ -3,6 +3,7 @@
 *
 !.gitignore
 !README.md
+!LICENSE
 !practice.bat
 !play-test.bat
 !check_public.py
