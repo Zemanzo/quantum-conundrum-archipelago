@@ -14,6 +14,8 @@ The four `glitched` columns are used on top of that with `logic: glitched`.
 - Words: `fluffy`, `heavy`, `slow`, `reverse`, `safes`, `furniture`, `light`, `birds`, `weighted`, `glass`, `fans`, `beams`, `pads`, `ids`, `dollis`, `buttons`, `levers`, `vats`, or `none` when nothing is needed.
 - `buttons` are the ones you press by hand, `levers` are pulled and mostly open the exit. Where a level has both and a cell only says `buttons`,
   `make_table.py` still takes it for both, because they used to be one word (`OLD_BUTTONS`).
+- `ids` is for putting a dimension battery in its receptacle, also putting one back. Grabbing one needs nothing, and one that starts in the
+  receptacle works without `ids` until it is taken out.
 - `+` for things needed together, `or` for another way: `fluffy + safes or slow`.
 - An empty glitched cell keeps the normal logic for that check (`glitched collectible` then uses `normal collectible`). `-` means the level has no collectible.
 - `glitched goal time` and `glitched goal shifts` only matter when those checks are turned on in the YAML.

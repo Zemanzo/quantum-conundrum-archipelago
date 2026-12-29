@@ -24,7 +24,7 @@ LOCKS = (
     Lock("beams", "Blue Beams", "lock_blue_beams", True, "beams", "Blocking a blue beam does nothing"),
     Lock("pads", "Launch Pads", "lock_launch_pads", True, "pads", "Launch pads don't launch anything"),
     Lock("ids", "IDS Power", "lock_ids_power", False, "ids",
-         "Dimension batteries do nothing in their receptacle. They are in almost every level"),
+         "Dimension batteries do nothing when you put them in their receptacle. One that starts there works until you take it out. They are in almost every level"),
     Lock("dollis", "DOLLIs", "lock_dollis", False, "dollis", "DOLLIs don't make new objects. They are in almost every level"),
     Lock("buttons", "Buttons", "lock_buttons", False, "buttons",
          "Buttons you press by hand do nothing. They are in almost every level"),

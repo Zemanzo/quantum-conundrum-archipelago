@@ -74,7 +74,8 @@ class LockLaunchPads(DefaultOnToggle):
 
 
 class LockIdsPower(Toggle):
-    """Dimension batteries do nothing in their receptacle, and are in almost every level, until you find the IDS Power item."""
+    """Dimension batteries do nothing when you put them in their receptacle until you find the IDS Power item. One that starts there works until you
+    take it out. They are in almost every level."""
     display_name = "Lock IDS Power"
 
 
