@@ -104,3 +104,11 @@ static bool LockBefore(u32 o,u32 fn){ if(held.empty()||!Around(fn))return false;
 static void LockAfter(u32 o){ for(auto& k:held)if(k.second.obj==o&&Same(k.second)){ k.second.wanted=Get(k.first,k.second.mask); Set(k.first,k.second.mask,k.second.locked); } }
 // Something new in the level: have a look at it right away, so locked furniture isn't seen for a moment first.
 static void Born(u32 o,u32 fn){ static std::unordered_map<u32,bool> known; if(!locks.count("furniture"))return; auto i=known.find(fn); if(i==known.end())i=known.emplace(fn,Name(fn)=="PostBeginPlay").first; if(i->second&&fresh.size()<500&&IsA(o,"TryKActor"))fresh.push_back(o); }
+// ---- subtitles that never end ----
+// A line disappears when its sound ends. When a level is left in the middle of a line, that end never comes, and the line keeps coming back.
+// The jumps below reset the subtitles like the game's own menu does; this catches whatever is left.
+static u32 subText(u32 fn){ static std::unordered_map<u32,int> known; auto i=known.find(fn); if(i==known.end())i=known.emplace(fn,Name(fn)=="HandleSubtitleText"||Name(fn)=="ShowSubtitle"?1:0).first; return i->second; }
+static std::map<std::string,DWORD> lineSince; static std::string lineNow; static DWORD lineAt;
+static void Subtitle(u32 fn,u32 parms){ if(!parms||!subText(fn))return; std::string s; for(auto& p:Props(fn))if(p.type=="StrProperty"){ s=FStr(parms+p.offset); break; } if(s==lineNow)return; lineNow=s; lineAt=GetTickCount(); if(!s.empty()&&!lineSince.count(s))lineSince[s]=lineAt; }
+static void ResetSubtitles(u32 c,const char* why){ Log("subtitles reset: %s",why); CallText(c,"ResetSubtitles",{}); lineSince.clear(); }
+static void OldLines(u32 c){ DWORD t=GetTickCount(); if(lineNow.empty()){ if(t-lineAt>20000)lineSince.clear(); return; } auto i=lineSince.find(lineNow); if(i==lineSince.end())return; if(t-i->second>10000+(DWORD)lineNow.size()*130)ResetSubtitles(c,"a line stayed too long"); } // people speak about 15 characters a second, this allows half that speed and 10 seconds more

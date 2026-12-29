@@ -47,7 +47,7 @@ static void Gate(u32 c){ static DWORD last,since; static bool sent; static int p
     Note(Title(m)+(locked?" is still locked. ":" has no checks left. ")+(target.empty()?"Back to the menu!":"Going on to "+Title(target)+"!")); return; }
   if(!locked&&!go){ since=0; return; } // unlocked in the meantime
   if(sent||t-since<5000||!h)return; sent=true; int id=target.empty()?-1:IdOf(c,target); Log("AP: %s, on to %s (%d)",m.c_str(),target.c_str(),id); if(id>=0)CallText(c,"SetPlayerCurrentLevelID",{std::to_string(id)});
-  if(Resolve(h,"OpenMenuLevelDestination",p,a))*(u8*)a=id>=0?1:0; CallText(h,"OpenLevelFromMenu",{}); }
+  ResetSubtitles(c,"leaving the level"); if(Resolve(h,"OpenMenuLevelDestination",p,a))*(u8*)a=id>=0?1:0; CallText(h,"OpenLevelFromMenu",{}); }
 // ---- menus: mark locked levels in the level select, and show new items in the title while no level is on screen ----
 static u32 titleOf;
 static void MenuHook(u32 obj,u32 fn,u32 parms){ if(!ap)return; static std::map<u32,int> kind; auto i=kind.find(fn); if(i==kind.end()){ std::string n=Name(fn); i=kind.emplace(fn,n=="SetLevelListPropertiesAndObjects"?1:n=="WidgetInitialized"?2:0).first; } if(!i->second)return;
@@ -66,7 +66,7 @@ static void Toggle(const std::string& cat){ if(!locks.erase(cat))locks.insert(ca
 static void PracticeKey(u32 c,int i);
 static std::string Practice(u32 c,const std::vector<std::string>& w){ std::string k=w[1],x=w.size()>2?w[2]:""; Prop p; u32 a;
   if(k=="info"){ std::string r="level "+LevelNow(c)+"\nnext "+forceNext+"\nlocked"; for(auto& s:locks)r+=" "+s; for(auto& s:lockedDims)r+=" "+s; return r; }
-  if(k=="go"){ int id=IdOf(c,x); u32 h; if(id<0||!Resolve(c,"myHUD",p,a)||!(h=Rd<u32>(a)))return "can't now"; Log("practice: go to %s",x.c_str()); CallText(c,"SetPlayerCurrentLevelID",{std::to_string(id)}); if(Resolve(h,"OpenMenuLevelDestination",p,a))*(u8*)a=1; CallText(h,"OpenLevelFromMenu",{}); return "ok"; }
+  if(k=="go"){ int id=IdOf(c,x); u32 h; if(id<0||!Resolve(c,"myHUD",p,a)||!(h=Rd<u32>(a)))return "can't now"; Log("practice: go to %s",x.c_str()); ResetSubtitles(c,"leaving the level"); CallText(c,"SetPlayerCurrentLevelID",{std::to_string(id)}); if(Resolve(h,"OpenMenuLevelDestination",p,a))*(u8*)a=1; CallText(h,"OpenLevelFromMenu",{}); return "ok"; }
   if(k=="key"){ PracticeKey(c,atoi(x.c_str())); return "ok"; } // for tests
   if(k=="next"){ forceNext=x=="-"?"":x; return "ok"; }
   if(k=="door"){ std::string m=LevelNow(c); int n=0; if(m.empty())return "not in a level"; for(u32 o:Instances("SeqAct_ActivateRemoteEvent")){ std::string q=Path(o); if(q.compare(0,m.size()+5,m+"_geo.")||!Resolve(o,"EventName",p,a)||NameAt(a)!="stream_exit_door_open_lg")continue; CallText(o,"ForceActivateInput",{"0"}); n++; } if(n)Note("Exit door opened"); return n?"ok":"this level has no such door"; }
