@@ -19,6 +19,7 @@ The four `glitched` columns are used on top of that with `logic: glitched`.
 - `+` for things needed together, `or` for another way: `fluffy + safes or slow`.
 - An empty glitched cell keeps the normal logic for that check (`glitched collectible` then uses `normal collectible`). `-` means the level has no collectible.
 - `glitched goal time` and `glitched goal shifts` only matter when those checks are turned on in the YAML.
+- `same` works like an empty cell, in every column except `normal logic`, to show that you didn't forget it.
 - `notes` is free text and is ignored. Things whose lock is off in the YAML are ignored too.
 
 `python build.py ../testap/custom_worlds` reads the table, and names the level if it doesn't understand a cell. A new seed is needed to use changes.

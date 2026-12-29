@@ -80,6 +80,12 @@ def new(old_path: str) -> None:
             w.writerow([l.title, l.map, text(contains(l)), text(guess(l)), *(old[l.map].get(k, "") for k in ("normal collectible", *KINDS)), old[l.map]["notes"]])
 
 
+def cell(row: dict, col: str) -> str:
+    """The text of a cell. "same" is an empty cell that isn't forgotten: the same as the normal logic for that check."""
+    text = (row.get(col) or "").strip()
+    return "" if text.lower() == "same" and col != "normal logic" else text
+
+
 def write() -> None:
     known, normal, collectible, glitched = {l.map: l for l in LEVELS}, {}, {}, {}
     for row in rows():
@@ -87,10 +93,10 @@ def write() -> None:
             raise SystemExit(f"logic_table.csv: unknown map '{row['map']}'")
         level = known[row["map"]]
         normal[level.map] = tuple(split(parse(row["normal logic"] or "", f"{level.title}, normal logic"), level, "normal logic")) or (tuple(sorted(contains(level))),)
-        own = (row.get("normal collectible") or "").strip()  # empty: the same as finishing the level
+        own = cell(row, "normal collectible")  # empty: the same as finishing the level
         if level.collectible and own not in ("", "-"):
             collectible[level.map] = tuple(split(parse(own, f"{level.title}, normal collectible"), level, "normal collectible"))
-        found = {kind: tuple(split(parse(row[col] or "", f"{level.title}, {col}"), level, col)) for col, kind in KINDS.items() if (row[col] or "").strip() != "-"}
+        found = {kind: tuple(split(parse(cell(row, col), f"{level.title}, {col}"), level, col)) for col, kind in KINDS.items() if cell(row, col) != "-"}
         if any(found.values()):
             glitched[level.map] = {k: v for k, v in found.items() if v}
     missing = [l.title for l in LEVELS if l.map not in normal]
