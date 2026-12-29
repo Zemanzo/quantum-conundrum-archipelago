@@ -23,7 +23,8 @@ for h, d in data.items():
     if b"\0" in d: bad.append(f"{n} is binary")
     if len(d) > 200_000: bad.append(f"{n} is large: {len(d)}")
     if any(os.path.splitext(os.path.basename(x))[1].lower() not in kinds and x != ".gitignore" for x in n): bad.append(f"{n} has an unexpected type")
-    for m in private.findall(d): bad.append(f"{n} contains {m!r}")
+    for m in ([] if n == {'check_public.py'} else private.findall(d)):  # this file holds the patterns themselves
+        bad.append(f"{n} contains {m!r}")
     for w in words:
         if w in d.lower(): bad.append(f"{n} contains a private word")
 for l in set(git("log", "--all", "--format=%an <%ae>%n%cn <%ce>").decode().split("\n")):
