@@ -1,6 +1,9 @@
 from dataclasses import dataclass
 
-from Options import Choice, DefaultOnToggle, PerGameCommonOptions, Range, Toggle
+from Options import Choice, DefaultOnToggle, OptionSet, PerGameCommonOptions, Range, Toggle
+
+from .checks import find_level
+from .data import LEVELS
 
 
 class DesmondDebacle(Toggle):
@@ -16,10 +19,12 @@ class IkeAramba(Toggle):
 class LevelLocks(Choice):
     """How levels are unlocked.
     Levels: every level has its own item.
-    Wings: one item opens a whole wing."""
+    Wings: one item opens a whole wing.
+    None: every level is open from the start, except the final one. Only dimensions and puzzle elements are locked."""
     display_name = "Level Locks"
     option_levels = 0
     option_wings = 1
+    option_none = 2
     default = 0
 
 
@@ -98,6 +103,30 @@ class Logic(Choice):
     default = 0
 
 
+class GlitchedExclude(OptionSet):
+    """Levels that keep normal logic when the logic is glitched. Type the name of the level, or its number in order of
+    appearance (the list is in the setup guide on GitHub, in apworld/README.md). For example: [Hang Time, 28]"""
+    display_name = "Levels Without Glitched Logic"
+    valid_keys = frozenset(level.title for level in LEVELS)
+
+    @classmethod
+    def from_any(cls, data):
+        if isinstance(data, (str, int)):
+            whole = find_level(data)
+            data = [data] if whole else [part for part in str(data).split(",") if part.strip()]
+        titles = []
+        for entry in data or ():
+            level = find_level(entry)
+            if level is None:
+                raise ValueError(f"glitched_exclude: there is no level '{entry}'. Use the name of a level, or a number from 1 to {len(LEVELS)}.")
+            titles.append(level.title)
+        return cls(titles)
+
+    @classmethod
+    def from_text(cls, text: str):
+        return cls.from_any(text)
+
+
 class LevelsToFinish(Range):
     """How many other levels must be finished before the final level counts as reachable."""
     display_name = "Levels Needed for the Final Level"
@@ -135,6 +164,7 @@ class QCOptions(PerGameCommonOptions):
     lock_buttons: LockButtons
     lock_dodecahedrons: LockDodecahedrons
     logic: Logic
+    glitched_exclude: GlitchedExclude
     levels_to_finish: LevelsToFinish
     goal_time_checks: GoalTimeChecks
     goal_shift_checks: GoalShiftChecks

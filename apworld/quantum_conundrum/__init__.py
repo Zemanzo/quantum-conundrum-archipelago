@@ -52,11 +52,14 @@ class QCWorld(World):
         for name in early[:3]:
             self.multiworld.early_items[self.player][self.item_for(name)] = 1
         self.start_items += [self.item_for(name) for name in early[3:]]
-        self.start_items += list(dict.fromkeys(self.key_for(level) for level in levels + more))
+        self.start_items += list(dict.fromkeys(key for key in map(self.key_for, levels + more) if key))
         for name in self.start_items:
             self.multiworld.push_precollected(self.create_item(name))
 
-    def key_for(self, level) -> str:
+    def key_for(self, level) -> str | None:
+        """The item that opens this level, or None when levels aren't locked."""
+        if self.options.level_locks == LevelLocks.option_none:
+            return None
         return level_item(level) if self.options.level_locks == LevelLocks.option_levels else wing_item(level.wing)
 
     @staticmethod
@@ -64,7 +67,7 @@ class QCWorld(World):
         return DIMENSIONS.get(name) or LOCK_BY_KEY[name].item
 
     def ways(self, level, kind: str) -> list:
-        return logic.ways(level, kind, bool(self.options.logic), self.locked)
+        return logic.ways(level, kind, bool(self.options.logic) and level.title not in self.options.glitched_exclude, self.locked)
 
     def choose_start(self) -> tuple:
         """Three levels to begin with, and the few things that are needed to finish them. Random among the easiest choices."""
@@ -112,10 +115,10 @@ class QCWorld(World):
             if level is self.final:
                 count = min(self.options.levels_to_finish.value, len(self.levels) - 1)
                 menu.connect(region, rule=lambda state, k=key, n=count:
-                             state.has(k, self.player) and state.has(LEVEL_FINISH, self.player, n))
+                             (k is None or state.has(k, self.player)) and state.has(LEVEL_FINISH, self.player, n))
                 self.add_event(region, "Final level finished", VICTORY, finish)
                 continue
-            menu.connect(region, rule=lambda state, k=key: state.has(k, self.player))
+            menu.connect(region, rule=lambda state, k=key: k is None or state.has(k, self.player))
             self.add_event(region, f"{level.title} (event)", LEVEL_FINISH, finish)
             for kind, (_, _, option) in KINDS.items():
                 if (option is None or getattr(self.options, option)) and (kind != "collectible" or level.collectible):
@@ -138,7 +141,7 @@ class QCWorld(World):
         return self.random.choice(FILLER)
 
     def create_items(self) -> None:
-        names = list(DIMENSIONS.values()) + [self.key_for(level) for level in self.levels]
+        names = list(DIMENSIONS.values()) + [key for key in map(self.key_for, self.levels) if key]
         names += [LOCK_BY_KEY[key].item for key in sorted(self.locked)]
         pool = [name for name in dict.fromkeys(names) if name not in self.start_items]
         free = len(self.multiworld.get_unfilled_locations(self.player)) - len(pool)
@@ -149,4 +152,5 @@ class QCWorld(World):
         data = self.options.as_dict("desmond_debacle", "ike_aramba", "level_locks", "logic", "levels_to_finish",
                                     *(lock.option for lock in LOCKS), "goal_time_checks", "goal_shift_checks")
         data["final_level"] = self.final.map
+        data["glitched_exclude"] = sorted(self.options.glitched_exclude.value)
         return data

@@ -2,9 +2,9 @@
 
 NORMAL = {
     'try_wingA_15': (('birds', 'buttons'),),
-    'try_wingA_01': (('Fluffy', 'birds', 'buttons', 'furniture', 'glass', 'ids', 'light', 'safes', 'scales'),),
+    'try_wingA_01': (('Fluffy', 'birds', 'buttons', 'ids', 'safes', 'scales'),),
     'try_wingA_10': (('Fluffy', 'buttons', 'dollis', 'furniture', 'glass', 'ids', 'light', 'safes', 'scales'),),
-    'try_wingA_03': (('Fluffy', 'buttons', 'dollis', 'fans', 'furniture', 'glass', 'ids', 'light', 'safes', 'scales'),),
+    'try_wingA_03': (('Fluffy', 'buttons', 'dollis', 'fans', 'glass', 'ids', 'safes', 'scales'),),
     'try_wingA_11': (('Fluffy', 'buttons', 'dollis', 'fans', 'furniture', 'glass', 'ids', 'light', 'safes', 'scales'),),
     'try_wingA_12': (('Heavy', 'birds', 'buttons', 'dollis', 'furniture', 'light', 'safes', 'scales'),),
     'try_wingA_02': (('Fluffy', 'Heavy', 'buttons', 'dollis', 'furniture', 'glass', 'ids', 'light', 'safes', 'scales'),),
@@ -66,7 +66,11 @@ NORMAL = {
     'try_wingF_10': (('Fluffy', 'Heavy', 'SlowMo', 'buttons', 'dollis', 'fans', 'furniture', 'ids', 'light', 'pads', 'safes', 'scales'),),
 }
 
+COLLECTIBLE = {
+}
+
 GLITCHED = {
+    'try_wingA_10': {'finish': (('Fluffy', 'dollis', 'glass', 'ids', 'safes'), ('Fluffy', 'furniture', 'glass', 'ids'))},
     'try_wingB_04': {'finish': ((),)},
     'try_wingB_14': {'finish': (('Fluffy', 'SlowMo', 'beams', 'buttons', 'dollis', 'furniture', 'light', 'pads', 'safes', 'vats'),)},
 }

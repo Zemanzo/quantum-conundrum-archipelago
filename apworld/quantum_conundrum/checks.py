@@ -9,6 +9,14 @@ DIMENSIONS = {"Fluffy Dimension": "Fluffy", "Heavy Dimension": "Heavy", "Slow Mo
               "Reverse Gravity Dimension": "ReverseGrav"}
 
 
+def find_level(text):
+    """The level with this name (capitals and punctuation don't matter) or number, or None."""
+    def plain(s):
+        return "".join(c for c in str(s).lower() if c.isalnum())
+    text = str(text).strip()
+    return next((level for level in LEVELS if str(level.number) == text or plain(level.title) == plain(text)), None) if text else None
+
+
 def wanted_state(items: list, slot_data: dict, finished: int) -> tuple:
     """Dimensions and levels that are open now, and the kinds of things that are still locked."""
     from .data import WINGS
@@ -17,8 +25,8 @@ def wanted_state(items: list, slot_data: dict, finished: int) -> tuple:
     levels = [level for level in LEVELS if level.dlc in packs]
     maps = []
     for level in levels:
-        key = f"Wing: {WINGS[level.wing]}" if slot_data["level_locks"] else f"Level: {level.title}"
-        if key in have and (level.map != slot_data["final_level"] or
+        key = {0: f"Level: {level.title}", 1: f"Wing: {WINGS[level.wing]}"}.get(slot_data["level_locks"])  # 2: no locks on levels
+        if (key is None or key in have) and (level.map != slot_data["final_level"] or
                             finished >= min(slot_data["levels_to_finish"], len(levels) - 1)):
             maps.append(level.map)
     return [d for name, d in DIMENSIONS.items() if name in have], sorted(k for k in locked_keys(slot_data) if LOCK_BY_KEY[k].item not in have), maps
@@ -35,9 +43,10 @@ def ready_levels(maps: list, dims: list, still_locked: list, missing: set, slot_
     """The levels where a missing check is possible with what you have, by the generator's own rules."""
     by_map, glitched, locked = {level.map: level for level in LEVELS}, bool(slot_data.get("logic")), locked_keys(slot_data)
     have = set(dims) | (locked - set(still_locked))
+    normal = slot_data.get("glitched_exclude", ())
     kinds = {"finish": 1000, "collectible": 2000, "time": 3000, "shifts": 4000}
     return [name for name in maps if any(
-        possible(by_map[name], kind, glitched, locked, have) for kind, offset in kinds.items()
+        possible(by_map[name], kind, glitched and by_map[name].title not in normal, locked, have) for kind, offset in kinds.items()
         if BASE + offset + by_map[name].number in missing or (kind == "finish" and name == slot_data["final_level"]))]
 
 
