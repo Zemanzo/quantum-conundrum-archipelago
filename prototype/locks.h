@@ -3,8 +3,8 @@
 static int WorldNo(u32 c){ static u32 player; static float at; static int n; Prop p; u32 a; float t=at; if(Resolve(c,"WorldInfo.RealTimeSeconds",p,a))t=Rd<float>(a); if(c!=player||t<at-0.5f)n++; player=c; at=t; return n; }
 static int LevelNo(u32 c){ static int world=-1,n; static u8 lvl; int w=WorldNo(c); Prop p; u32 a; u8 l=Resolve(c,"LevelEnum",p,a)?Rd<u8>(a):lvl; if(w!=world||l!=lvl)n++; world=w; lvl=l; return n; }
 // Every lock keeps one field of an object on its locked value and remembers what the game wanted there, so an unlock gives exactly that back.
-static const char* CATS[]={"safes","furniture","light","birds","scales","buttons","ids","dollis","glass","fans","pads","beams","vats"};
-static const char* CATNAMES[]={"Safes","Furniture","Light Items","Drinking Birds","Weighted Buttons","Buttons and Levers","IDS Power","DOLLIs","Breakable Glass","Fans","Launch Pads","Blue Beams","Dodecahedrons and Vats"};
+static const char* CATS[]={"safes","furniture","light","birds","scales","buttons","levers","ids","dollis","glass","fans","pads","beams","vats"};
+static const char* CATNAMES[]={"Safes","Furniture","Light Items","Drinking Birds","Weighted Buttons","Buttons","Levers","IDS Power","DOLLIs","Breakable Glass","Fans","Launch Pads","Blue Beams","Dodecahedrons and Vats"};
 static std::string CatName(const std::string& s){ for(size_t i=0;i<sizeof(CATS)/sizeof(CATS[0]);i++)if(s==CATS[i])return CATNAMES[i]; return s; }
 static bool IsCat(const std::string& s){ for(auto c:CATS)if(s==c)return true; return false; }
 struct Vec{ float x,y,z; };
@@ -60,7 +60,8 @@ static void Scan(){ auto L=[&](const char* c){ return locks.count(c)>0; };
   // Birds that work a button: they stay upright, and their signal to press it is cut. Pressing the button by hand has its own signal.
   if(L("birds")){ for(u32 o:Live("TryBird"))if(InLevel(o))Hold(o,"birds","TimerToWaitUpright",F32(3.f)); for(u32 ev:Live("TrySeqEvent_BirdActions"))if(InLevel(ev))HoldLink(ev,"birds","OutputLinks",0); }
   if(L("scales")) for(u32 o:Live("TryWeighingActor"))if(InLevel(o))Hold(o,"scales","bActive",0);
-  if(L("buttons")) for(u32 o:Live("TryButton"))if(ClassName(o)=="TryButton"&&InLevel(o))Hold(o,"buttons","bActive",0); // not TryCollectible, which is a button too
+  if(L("levers")) for(u32 o:Live("TryButton"))if(ClassName(o)=="TryButton"&&InLevel(o)&&Arch(o)=="ar_tech_lever")Hold(o,"levers","bActive",0); // most of them open the exit
+  if(L("buttons")) for(u32 o:Live("TryButton"))if(ClassName(o)=="TryButton"&&InLevel(o)&&Arch(o)!="ar_tech_lever")Hold(o,"buttons","bActive",0); // not TryCollectible, which is a button too
   if(L("ids")) for(u32 o:Live("TryDimensionReceptacle"))if(InLevel(o))Hold(o,"ids","bActive",0);
   if(L("dollis")) for(u32 o:Live("TryDolli"))if(InLevel(o)&&Arch(o).find("robot_door")==std::string::npos)Hold(o,"dollis","bStallBurping",1); // robot doors only send out robots
   // What a DOLLI makes comes from a script step that puts it at the DOLLI's mouth, not from the DOLLI: close the way into that step.

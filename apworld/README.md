@@ -11,7 +11,9 @@ One row per level. `contains` is only information. `normal logic` is what the ra
 prefilled with nearly everything the level contains, so it is stricter than the game. Take out what you don't need.
 `normal collectible` is the same for picking up the collectible; leave it empty when that needs the same as finishing the level.
 The four `glitched` columns are used on top of that with `logic: glitched`.
-- Words: `fluffy`, `heavy`, `slow`, `reverse`, `safes`, `furniture`, `light`, `birds`, `weighted`, `glass`, `fans`, `beams`, `pads`, `ids`, `dollis`, `buttons`, `vats`, or `none` when nothing is needed.
+- Words: `fluffy`, `heavy`, `slow`, `reverse`, `safes`, `furniture`, `light`, `birds`, `weighted`, `glass`, `fans`, `beams`, `pads`, `ids`, `dollis`, `buttons`, `levers`, `vats`, or `none` when nothing is needed.
+- `buttons` are the ones you press by hand, `levers` are pulled and mostly open the exit. Where a level has both and a cell only says `buttons`,
+  `make_table.py` still takes it for both, because they used to be one word (`OLD_BUTTONS`).
 - `+` for things needed together, `or` for another way: `fluffy + safes or slow`.
 - An empty glitched cell keeps the normal logic for that check (`glitched collectible` then uses `normal collectible`). `-` means the level has no collectible.
 - `glitched goal time` and `glitched goal shifts` only matter when those checks are turned on in the YAML.

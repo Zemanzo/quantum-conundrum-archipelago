@@ -1,7 +1,7 @@
 # Practice panel for the Quantum Conundrum mod: switch locks, pick a level. Talks to the practice copy of the game only.
 param([int]$Port=38202,[string]$SelfTest)
 Add-Type -AssemblyName System.Windows.Forms,System.Drawing
-$cats=[ordered]@{safes='Safes';furniture='Furniture';light='Light Items';birds='Drinking Birds';scales='Weighted Buttons';glass='Breakable Glass';fans='Fans';beams='Blue Beams';pads='Launch Pads';vats='Dodecahedrons and Vats';ids='IDS Power';dollis='DOLLIs';buttons='Buttons and Levers'}
+$cats=[ordered]@{safes='Safes';furniture='Furniture';light='Light Items';birds='Drinking Birds';scales='Weighted Buttons';glass='Breakable Glass';fans='Fans';beams='Blue Beams';pads='Launch Pads';vats='Dodecahedrons and Vats';ids='IDS Power';dollis='DOLLIs';buttons='Buttons';levers='Levers'}
 $dims=[ordered]@{Fluffy='Fluffy';Heavy='Heavy';SlowMo='Slow Motion';ReverseGrav='Reverse Gravity'}
 $levels=Get-Content (Join-Path $PSScriptRoot 'practice-levels.txt') | ForEach-Object { $p=$_.Split('|'); [pscustomobject]@{Map=$p[0];Title=$p[1];Has=$p[2].Split(' ')} }
 $script:net=$null

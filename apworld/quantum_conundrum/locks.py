@@ -26,10 +26,12 @@ LOCKS = (
     Lock("ids", "IDS Power", "lock_ids_power", False, "ids",
          "Dimension batteries do nothing in their receptacle. They are in almost every level"),
     Lock("dollis", "DOLLIs", "lock_dollis", False, "dollis", "DOLLIs don't make new objects. They are in almost every level"),
-    Lock("buttons", "Buttons and Levers", "lock_buttons", False, "buttons",
-         "Buttons and levers you press by hand do nothing. They are in almost every level"),
+    Lock("buttons", "Buttons", "lock_buttons", False, "buttons",
+         "Buttons you press by hand do nothing. They are in almost every level"),
     Lock("vats", "Dodecahedrons and Vats", "lock_dodecahedrons", True, "vats",
          "Glowing dodecahedrons can't be picked up and their vats don't react"),
+    Lock("levers", "Levers", "lock_levers", False, "levers",
+         "Levers do nothing. In half of the levels a lever opens the exit"),
 )
 LOCK_BY_KEY = {lock.key: lock for lock in LOCKS}
 

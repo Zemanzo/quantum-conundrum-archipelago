@@ -84,8 +84,13 @@ class LockDollis(Toggle):
 
 
 class LockButtons(Toggle):
-    """Buttons and levers you press by hand do nothing, and are in almost every level, until you find the Buttons and Levers item."""
-    display_name = "Lock Buttons and Levers"
+    """Buttons you press by hand do nothing, and are in almost every level, until you find the Buttons item."""
+    display_name = "Lock Buttons"
+
+
+class LockLevers(Toggle):
+    """Levers do nothing until you find the Levers item. In half of the levels a lever opens the exit."""
+    display_name = "Lock Levers"
 
 
 class LockDodecahedrons(DefaultOnToggle):
@@ -162,6 +167,7 @@ class QCOptions(PerGameCommonOptions):
     lock_ids_power: LockIdsPower
     lock_dollis: LockDollis
     lock_buttons: LockButtons
+    lock_levers: LockLevers
     lock_dodecahedrons: LockDodecahedrons
     logic: Logic
     glitched_exclude: GlitchedExclude
