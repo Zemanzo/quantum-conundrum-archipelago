@@ -1,5 +1,6 @@
 #include "qcap.h"
 #include <algorithm>
+#include <unordered_map>
 namespace ue {
 u32 gNames, gObjects, processEvent; std::vector<u32> cands; int offName=-1, offClass=-1, offOuter=-1;
 static int offStr=-1, offIdx=-1, offSuper=-1, offChildren=-1, offNext=-1, offPropOff=-1, offMask=-1, offFlags=-1, offPropsSize=-1, offInner=-1, offElem=-1;
@@ -12,7 +13,8 @@ static bool FindNames(){
     u32 e0=Rd<u32>(t.data), e1=Rd<u32>(t.data+4); if(e0<0x10000||e1<0x10000)continue;
     for(int o=4;o<=24;o+=4) if(Str(e0+o)=="None"&&Str(e1+o)=="ByteProperty"){ gNames=a;offStr=o;Log("GNames %08x num %d str+%x",a,t.num,o);return true; } }
   return false; }
-static std::string NameIdx(int i,int n){ TArr t=*(TArr*)gNames; if(i<0||i>=t.num)return "?"; u32 e=Rd<u32>(t.data+4*i); if(!e)return "?"; std::string s=Str(e+offStr); if(n>0)s+="_"+std::to_string(n-1); return s; }
+// Names never change or move while the game runs, so read each one once.
+static std::string NameIdx(int i,int n){ TArr t=*(TArr*)gNames; if(i<0||i>=t.num)return "?"; static std::vector<std::string> known; if((int)known.size()<t.num)known.resize(t.num+4096); std::string s=known[i]; if(s.empty()){ u32 e=Rd<u32>(t.data+4*i); if(!e)return "?"; s=Str(e+offStr); known[i]=s; } if(n>0)s+="_"+std::to_string(n-1); return s; }
 std::string NameAt(u32 a){ return NameIdx(Rd<int>(a,-1),Rd<int>(a+4)); }
 static bool FindObjects(){
   for(u32 a=daLo;a+12<daHi;a+=4){ TArr t=*(TArr*)a; if(t.num<3000||t.num>1000000||t.max<t.num||t.max>2000000||t.data<0x10000)continue;
@@ -49,15 +51,32 @@ static bool Struct(){
   for(int k=0x38;k<0x80;k+=4){ int a=Rd<int>(co+k),b=Rd<int>(pc+k),c=Rd<int>(apc+k); if(a>=0x38&&a<=0x60&&c>0x200&&b>c&&b<0x4000){offPropsSize=k;break;} }
   Log("propoff %x super %x children %x next %x mask %x fflags %x inner %x elem %x psize %x",offPropOff,offSuper,offChildren,offNext,offMask,offFlags,offInner,offElem,offPropsSize);
   return offPropOff>0&&offSuper>0&&offChildren>0&&offMask>0&&offFlags>0&&offInner>0&&offElem>0&&offPropsSize>0; }
-bool IsA(u32 o,const char* c){ for(u32 k=Rd<u32>(o+offClass);k;k=Rd<u32>(k+offSuper)) if(Name(k)==c)return true; return false; }
+static bool IsASlow(u32 o,const char* c){ for(u32 k=Rd<u32>(o+offClass);k;k=Rd<u32>(k+offSuper)) if(Name(k)==c)return true; return false; }
+bool IsA(u32 o,const char* c){ static std::unordered_map<u32,std::unordered_map<std::string,std::pair<u64,bool>>> known; u32 k=Rd<u32>(o+offClass); if(!k)return false; u64 me=Rd<u64>(k+offName); auto& m=known[k]; auto i=m.find(c); if(i!=m.end()&&i->second.first==me)return i->second.second; bool y=IsASlow(o,c); m[c]=std::make_pair(me,y); return y; }
+// The objects of a few kinds, kept up to date by looking at a slice of all objects each frame. Going through all of them at once takes long enough to feel.
+static std::vector<std::string> kinds; static std::vector<std::vector<u32>> liveNow,liveNext; static int sweepAt; static int sweeps;
+static bool Lives(u32 o){ int i=o?Rd<int>(o+offIdx,-1):-1; return i>=0&&i<Count()&&Obj(i)==o; }
+static void SweepSlice(int count){ static std::unordered_map<u32,std::pair<u64,std::vector<int>>> which; TArr t=*(TArr*)gObjects; int end=std::min(t.num,sweepAt+count);
+  for(int i=sweepAt;i<end;i++){ u32 o=((u32*)t.data)[i]; if(!o)continue; u32 k=*(u32*)(o+offClass); if(!k)continue; auto it=which.find(k); if(it==which.end()||it->second.first!=*(u64*)(k+offName)){ std::vector<int> v; for(size_t j=0;j<kinds.size();j++)if(IsA(o,kinds[j].c_str()))v.push_back((int)j); it=which.insert_or_assign(k,std::make_pair(*(u64*)(k+offName),v)).first; }
+    if(!it->second.second.empty()&&Name(o).compare(0,9,"Default__"))for(int j:it->second.second)liveNext[j].push_back(o); }
+  sweepAt=end; if(end>=t.num){ sweepAt=0; sweeps++; liveNow.swap(liveNext); for(auto& v:liveNext)v.clear(); } }
+void Track(const std::vector<std::string>& k){ kinds=k; liveNow.assign(k.size(),{}); liveNext.assign(k.size(),{}); }
+int Sweep(){ SweepSlice(std::max(1500,Count()/24)); return sweeps; } // everything in about 24 frames
+void SweepAll(){ sweepAt=0; for(auto& v:liveNext)v.clear(); SweepSlice(1<<30); }
+std::vector<u32> Live(const char* c){ std::vector<u32> r; for(size_t j=0;j<kinds.size();j++)if(kinds[j]==c){ for(u32 o:liveNow[j])if(Lives(o)&&IsA(o,c))r.push_back(o); return r; } return Instances(c); }
 std::vector<u32> Instances(const char* c){ std::vector<u32> r; std::map<u32,bool> ok; int n=Count(); for(int i=0;i<n;i++){ u32 o=Obj(i); if(!o)continue; u32 k=Rd<u32>(o+offClass); auto it=ok.find(k); bool y; if(it==ok.end()){ y=false; for(u32 q=k;q;q=Rd<u32>(q+offSuper)) if(Name(q)==c){y=true;break;} ok[k]=y; } else y=it->second; if(y&&Name(o).compare(0,9,"Default__")!=0) r.push_back(o); } return r; }
 static Prop Mk(u32 p){ Prop r; r.obj=p; r.type=ClassName(p); r.offset=Rd<int>(p+offPropOff); r.mask=r.type=="BoolProperty"?Rd<u32>(p+offMask):0; r.elem=Rd<int>(p+offElem); return r; }
 std::string PName(const Prop&p){ return Name(p.obj); }
 // Name of an enum value, for example TCOLL_Nine for 8. The enum hangs on the property like a struct does; its names are a list right after the field header.
 std::string EnumName(const Prop& p,int v){ u32 e=StructOf(p); if(!e||ClassName(e)!="Enum")return ""; for(int k=offNext+4;k<offNext+0x14;k+=4){ TArr t=Rd<TArr>(e+k); if(t.num>1&&t.num<=256&&t.max>=t.num&&v>=0&&v<t.num){ std::string n=NameAt(t.data+v*8); if(!n.empty()&&NameAt(t.data).size()>1)return n; } } return ""; }
 std::vector<Prop> Props(u32 s){ std::vector<Prop> r; for(u32 q=Rd<u32>(s+offChildren);q;q=Rd<u32>(q+offNext)){ std::string t=ClassName(q); if(t.size()>8&&t.compare(t.size()-8,8,"Property")==0) r.push_back(Mk(q)); } return r; }
-bool FindProp(u32 k,const char* n,Prop& o){ for(;k;k=Rd<u32>(k+offSuper)) for(u32 q=Rd<u32>(k+offChildren);q;q=Rd<u32>(q+offNext)) if(Name(q)==n){ std::string t=ClassName(q); if(t.size()>8&&t.compare(t.size()-8,8,"Property")==0){o=Mk(q);return true;} } return false; }
-u32 FindFunc(u32 k,const char* n){ for(;k;k=Rd<u32>(k+offSuper)) for(u32 q=Rd<u32>(k+offChildren);q;q=Rd<u32>(q+offNext)) if(Name(q)==n&&ClassName(q)=="Function")return q; return 0; }
+static bool FindPropSlow(u32 k,const char* n,Prop& o){ for(;k;k=Rd<u32>(k+offSuper)) for(u32 q=Rd<u32>(k+offChildren);q;q=Rd<u32>(q+offNext)) if(Name(q)==n){ std::string t=ClassName(q); if(t.size()>8&&t.compare(t.size()-8,8,"Property")==0){o=Mk(q);return true;} } return false; }
+// Classes stay loaded too: remember where their fields and functions are. The class's own name is checked, in case an address is used again.
+typedef std::unordered_map<std::string,std::pair<u64,Prop>> PropMap;
+bool FindProp(u32 k,const char* n,Prop& o){ static std::unordered_map<u32,PropMap> known; if(!k)return false; u64 me=Rd<u64>(k+offName); auto& m=known[k]; auto i=m.find(n); if(i!=m.end()&&i->second.first==me){ o=i->second.second; return o.obj!=0; } Prop p; p.obj=0; p.offset=0; p.mask=0; p.elem=0; bool y=FindPropSlow(k,n,p); m[n]=std::make_pair(me,p); if(y)o=p; return y; }
+static u32 FindFuncSlow(u32 k,const char* n);
+u32 FindFunc(u32 k,const char* n){ static std::unordered_map<u32,std::unordered_map<std::string,std::pair<u64,u32>>> known; if(!k)return 0; u64 me=Rd<u64>(k+offName); auto& m=known[k]; auto i=m.find(n); if(i!=m.end()&&i->second.first==me)return i->second.second; u32 f=FindFuncSlow(k,n); m[n]=std::make_pair(me,f); return f; }
+static u32 FindFuncSlow(u32 k,const char* n){ for(;k;k=Rd<u32>(k+offSuper)) for(u32 q=Rd<u32>(k+offChildren);q;q=Rd<u32>(q+offNext)) if(Name(q)==n&&ClassName(q)=="Function")return q; return 0; }
 int PropSize(u32 s){ return Rd<int>(s+offPropsSize); } int FuncParmSize(u32 f){ return PropSize(f); } u32 FuncFlags(u32 f){ return Rd<u32>(f+offFlags); } u32 FuncNumAddr(u32 f){ return f+offFlags+4; }
 u32 StructOf(const Prop&p){ return Rd<u32>(p.obj+offInner); } Prop InnerOf(const Prop&p){ return Mk(Rd<u32>(p.obj+offInner)); }
 static bool FindPE(){ // UObject virtual with 3 dword args that tests FunctionFlags

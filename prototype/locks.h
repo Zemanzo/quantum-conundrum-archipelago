@@ -24,29 +24,31 @@ static std::string LowMesh(u32 o){ std::string m=MeshOf(o); for(auto& c:m)c=(cha
 static const char* CarryCat(u32 o){ if(IsA(o,"TryBird"))return "birds"; if(IsA(o,"TryKey")||IsA(o,"TryBouncePad")||IsA(o,"TryFan")||IsA(o,"TryConveyorBelt"))return 0; std::string m=LowMesh(o); auto has=[&](const char* s){ return m.find(s)!=std::string::npos; };
   if(has("safe"))return "safes"; if(has("enlighten_sphere")||has("sphere_enlighten")||has("dodec"))return "vats"; if(has("chair")||has("table")||has("couch")||has("ottoman")||has("trunk")||has("armor")||has("pedastal")||has("spear"))return "furniture"; if(has("cardboard")||has("book")||has("urn")||has("lamp")||has("vase"))return "light"; return 0; }
 // Hallways between levels have buttons too; those must always work.
-static bool InLevel(u32 o){ std::string p=Path(o); if(p.compare(0,8,"try_wing"))return false; size_t e=p.find('.'); std::string m=p.substr(0,e); size_t h=m.find("_h"); return h==std::string::npos||!isdigit((u8)m[h+2]); }
+static bool InLevelSlow(u32 o); static std::unordered_map<u32,bool> inLevel; // emptied for every new level
+static bool InLevel(u32 o){ auto i=inLevel.find(o); if(i!=inLevel.end())return i->second; return inLevel[o]=InLevelSlow(o); }
+static bool InLevelSlow(u32 o){ std::string p=Path(o); if(p.compare(0,8,"try_wing"))return false; size_t e=p.find('.'); std::string m=p.substr(0,e); size_t h=m.find("_h"); return h==std::string::npos||!isdigit((u8)m[h+2]); }
 static std::vector<Vec> vats; // where the vats of this level are
 static bool inHall; // between two levels; the next one is already loaded then
 static bool probeAll; // practice mode looks once at everything that could be locked
 static std::string Arch(u32 o){ Prop p; u32 a; return Resolve(o,"ObjectArchetype",p,a)?Name(Rd<u32>(a)):""; }
 static void Scan(){ auto L=[&](const char* c){ return locks.count(c)>0; };
-  if(L("safes")||L("furniture")||L("light")||L("birds")||L("vats")) for(u32 o:Instances("TryKActor")){ static std::map<u32,std::pair<u32,const char*>> cat; u32 mesh=0; Prop p; u32 a; if(Resolve(o,"StaticMeshComponent.StaticMesh",p,a))mesh=Rd<u32>(a); auto& k=cat[o]; if(k.first!=mesh||!mesh){ k.first=mesh; k.second=CarryCat(o); } if(k.second&&L(k.second))Hold(o,k.second,"bActorNotGrabbable",1); }
-  if(L("scales")) for(u32 o:Instances("TryWeighingActor"))if(InLevel(o))Hold(o,"scales","bActive",0);
-  if(L("buttons")) for(u32 o:Instances("TryButton"))if(ClassName(o)=="TryButton"&&InLevel(o))Hold(o,"buttons","bActive",0); // not TryCollectible, which is a button too
-  if(L("ids")) for(u32 o:Instances("TryDimensionReceptacle"))if(InLevel(o))Hold(o,"ids","bActive",0);
-  if(L("dollis")) for(u32 o:Instances("TryDolli"))if(InLevel(o)&&Arch(o).find("robot_door")==std::string::npos)Hold(o,"dollis","bStallBurping",1); // robot doors only send out robots
-  if(L("glass")) for(u32 o:Instances("TryFracturedMeshActor"))if(InLevel(o))Hold(o,"glass","ImpactShatterThreshold",F32(1e9f));
-  if(L("fans")) for(u32 o:Instances("TryFan"))if(InLevel(o))Hold(o,"fans","bOn",0);
-  if(L("pads")) for(u32 o:Instances("TryBouncePad"))if(InLevel(o))Hold(o,"pads","SpringStiffness_Heavy",F32(100000.f)); // too stiff to be pressed down in Heavy, so nothing is launched
+  if(L("safes")||L("furniture")||L("light")||L("birds")||L("vats")) for(u32 o:Live("TryKActor")){ static std::map<u32,std::pair<u32,const char*>> cat; u32 mesh=0; Prop p; u32 a; if(Resolve(o,"StaticMeshComponent.StaticMesh",p,a))mesh=Rd<u32>(a); auto& k=cat[o]; if(k.first!=mesh||!mesh){ k.first=mesh; k.second=CarryCat(o); } if(k.second&&L(k.second))Hold(o,k.second,"bActorNotGrabbable",1); }
+  if(L("scales")) for(u32 o:Live("TryWeighingActor"))if(InLevel(o))Hold(o,"scales","bActive",0);
+  if(L("buttons")) for(u32 o:Live("TryButton"))if(ClassName(o)=="TryButton"&&InLevel(o))Hold(o,"buttons","bActive",0); // not TryCollectible, which is a button too
+  if(L("ids")) for(u32 o:Live("TryDimensionReceptacle"))if(InLevel(o))Hold(o,"ids","bActive",0);
+  if(L("dollis")) for(u32 o:Live("TryDolli"))if(InLevel(o)&&Arch(o).find("robot_door")==std::string::npos)Hold(o,"dollis","bStallBurping",1); // robot doors only send out robots
+  if(L("glass")) for(u32 o:Live("TryFracturedMeshActor"))if(InLevel(o))Hold(o,"glass","ImpactShatterThreshold",F32(1e9f));
+  if(L("fans")) for(u32 o:Live("TryFan"))if(InLevel(o))Hold(o,"fans","bOn",0);
+  if(L("pads")) for(u32 o:Live("TryBouncePad"))if(InLevel(o))Hold(o,"pads","SpringStiffness_Heavy",F32(100000.f)); // too stiff to be pressed down in Heavy, so nothing is launched
   // Vats for the glowing dodecahedron: a trigger volume next to the vat's electrodes notices what falls in. Cut the wires behind it.
   if(L("vats")){ static int world=-1; Prop p; u32 a; if(world!=LevelNo(PC())){ world=LevelNo(PC()); vats.clear(); }
-    if(vats.empty())for(u32 o:Instances("TryShiftInterpActor")){ std::string m=LowMesh(o); if((m.find("vat_electrodes")!=std::string::npos||m.find("vat_lg_inside_glow")!=std::string::npos)&&InLevel(o)&&Resolve(o,"Location",p,a))vats.push_back(Rd<Vec>(a)); }
-    if(!vats.empty())for(u32 ev:Instances("SeqEvent_Touch")){ if(!InLevel(ev)||!Resolve(ev,"Originator",p,a))continue; u32 vol=Rd<u32>(a); if(!vol||!Resolve(vol,"Location",p,a))continue; Vec l=Rd<Vec>(a); bool near_=false; for(auto& v:vats){ float x=v.x-l.x,y=v.y-l.y,z=v.z-l.z; if(x*x+y*y+z*z<350.f*350.f)near_=true; }
+    if(vats.empty())for(u32 o:Live("TryShiftInterpActor")){ std::string m=LowMesh(o); if((m.find("vat_electrodes")!=std::string::npos||m.find("vat_lg_inside_glow")!=std::string::npos)&&InLevel(o)&&Resolve(o,"Location",p,a))vats.push_back(Rd<Vec>(a)); }
+    if(!vats.empty())for(u32 ev:Live("SeqEvent_Touch")){ if(!InLevel(ev)||!Resolve(ev,"Originator",p,a))continue; u32 vol=Rd<u32>(a); if(!vol||!Resolve(vol,"Location",p,a))continue; Vec l=Rd<Vec>(a); bool near_=false; for(auto& v:vats){ float x=v.x-l.x,y=v.y-l.y,z=v.z-l.z; if(x*x+y*y+z*z<350.f*350.f)near_=true; }
       if(!near_||!Resolve(ev,"ClassProximityTypes",p,a))continue; TArr t=Rd<TArr>(a); if(t.num<1||Name(Rd<u32>(t.data))!="TryKActor")continue;
       for(int n=0;n<2;n++){ Prop q; u32 at; if(Resolve(ev,("OutputLinks["+std::to_string(n)+"].bDisabled").c_str(),q,at))HoldAt(ev,"vats",at,q.mask,1); } } }
   // (Cutting the wires behind the touch event: the event itself fires even when its bEnabled is off.)
   // Blue beams (no damage) touch a trigger volume; blocking them is what does something. Ignore that touch, after the first moments of a level have passed.
-  if(L("beams")){ static std::map<u32,DWORD> since; DWORD t=GetTickCount(); for(u32 o:Instances("TryBeamDevice")){ Prop p; u32 a; if(!InLevel(o)||!Resolve(o,"DamagePerSecond",p,a)||Rd<float>(a)>0)continue; if(!since.count(o))since[o]=t; if((!probeAll&&t-since[o]<3000)||!Resolve(o,"TriggerableVolumes",p,a))continue;
+  if(L("beams")){ static std::map<u32,DWORD> since; DWORD t=GetTickCount(); for(u32 o:Live("TryBeamDevice")){ Prop p; u32 a; if(!InLevel(o)||!Resolve(o,"DamagePerSecond",p,a)||Rd<float>(a)>0)continue; if(!since.count(o))since[o]=t; if((!probeAll&&t-since[o]<3000)||!Resolve(o,"TriggerableVolumes",p,a))continue;
       TArr v=Rd<TArr>(a); for(int i=0;i<v.num&&i<16;i++){ u32 vol=Rd<u32>(v.data+4*i); if(!vol||!Resolve(vol,"GeneratedEvents",p,a))continue; TArr e=Rd<TArr>(a); for(int k=0;k<e.num&&k<16;k++)if(u32 ev=Rd<u32>(e.data+4*k))for(int n=0;n<2;n++){ Prop q; u32 at; if(Resolve(ev,("OutputLinks["+std::to_string(n)+"].bDisabled").c_str(),q,at))HoldAt(ev,"beams",at,q.mask,1); } } } } }
 // Locked things look the same as working ones, so say it: once at the start of a level, and when you look at one from close by.
 static void Note(const std::string& s);
@@ -66,11 +68,12 @@ static void ObjectLocks(u32 c){ static DWORD last; static std::set<std::string> 
   for(auto i=held.begin();i!=held.end();){ u32 at=i->first; Held& h=i->second; if(!Same(h)){ i=held.erase(i); continue; }
     if(!locks.count(h.cat)){ Set(at,h.mask,h.wanted); i=held.erase(i); continue; }
     u32 v=Get(at,h.mask); if(v!=h.locked){ h.wanted=v; Set(at,h.mask,h.locked); } ++i; }
-  if(locks.empty()){ was.clear(); return; } if(t-last>500||was!=locks){ last=t; was=locks; Scan(); }
+  static bool first=true; if(first){ first=false; Track({"TryKActor","TryWeighingActor","TryButton","TryDimensionReceptacle","TryDolli","TryFracturedMeshActor","TryFan","TryBouncePad","TryShiftInterpActor","SeqEvent_Touch","TryBeamDevice"}); }
+  static int round=-1,lvl=-1; if(LevelNo(c)!=lvl){ lvl=LevelNo(c); inLevel.clear(); } int now=Sweep(); if(locks.empty()){ was.clear(); return; } if(now!=round||was!=locks){ round=now; was=locks; Scan(); }
   Hints(c);
   if(Resolve(c,"CurrentlyGrabbedObject",p,a))if(u32 o=Rd<u32>(a)){ const char* k=IsA(o,"TryKActor")?CarryCat(o):0; if(k&&locks.count(k)){ blockedGrabs++; Event(std::string("took out of hand: ")+k); CallText(c,"ManualDrop",{}); Hold(o,k,"bActorNotGrabbable",1); } } }
 // Practice mode: which kinds of lockable things does this level have, and which one are you looking at?
-static std::string Probe(u32 c,std::set<std::string>& here){ std::set<std::string> was=locks; for(auto x:CATS)locks.insert(x); probeAll=true; Scan(); probeAll=false; locks=was; Prop p; u32 a; std::string r;
+static std::string Probe(u32 c,std::set<std::string>& here){ std::set<std::string> was=locks; for(auto x:CATS)locks.insert(x); probeAll=true; SweepAll(); Scan(); probeAll=false; locks=was; Prop p; u32 a; std::string r;
   for(auto& k:held)here.insert(k.second.cat); if(Resolve(c,"Pawn",p,a)&&Rd<u32>(a))if(const std::string* s=LookedAt(c,Rd<u32>(a)))r=*s;
   for(auto i=held.begin();i!=held.end();){ Held& h=i->second; if(locks.count(h.cat)){ ++i; continue; } if(Same(h))Set(i->first,h.mask,h.wanted); i=held.erase(i); } return r; }
 // The game switches, saves and resets these objects itself. Let it do that with the value it wants, not with the locked one.

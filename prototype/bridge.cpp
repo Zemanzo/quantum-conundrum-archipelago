@@ -4,20 +4,25 @@
 #include <deque>
 #include <sstream>
 #include <functional>
+#include <unordered_map>
 #include <ctime>
 using namespace ue;
 typedef void(__fastcall* Fn3)(u32 self,u32 edx,u32 a,u32 b,u32 c);
+// Stopwatch: how long the mod keeps the game waiting, per part ("perf" shows and clears it).
+struct Lap{ double sum=0,worst=0; int n=0,slow=0; }; static std::map<std::string,Lap> laps;
+struct Watch_{ const char* k; LARGE_INTEGER t; Watch_(const char* n):k(n){ QueryPerformanceCounter(&t); } ~Watch_(){ LARGE_INTEGER e,f; QueryPerformanceCounter(&e); QueryPerformanceFrequency(&f); double ms=1000.0*(e.QuadPart-t.QuadPart)/f.QuadPart; Lap& l=laps[k]; l.sum+=ms; l.n++; if(ms>l.worst)l.worst=ms; if(ms>2)l.slow++; } };
 static Fn3 orig[4]; static int peSlot=-1; static DWORD gameThread; static CRITICAL_SECTION cs;
 struct Cmd{ std::string in,out; HANDLE done; }; static std::deque<Cmd*> q; static std::deque<std::string> events;
 static void Event(const std::string& s){ Log("EVENT %s",s.c_str()); EnterCriticalSection(&cs); events.push_back(s); LeaveCriticalSection(&cs); }
 static void Call(u32 obj,u32 fn,void* parms){ orig[peSlot](obj,0,fn,(u32)parms,0); }
 static void Tick(bool paused=false); static u32 PC(); static bool MenuBlocked(u32 obj,u32 fn); static void MenuHook(u32 obj,u32 fn,u32 parms); static void SkipIntro(u32 obj,u32 fn); static bool LockBefore(u32 o,u32 fn); static void LockAfter(u32 o);
 volatile u32 lastObj,lastFn; static u32 livePc;
+static const bool diag=getenv("QCAP_DIAG")!=0;
 template<int I> static void __fastcall Hook(u32 s,u32 e,u32 a,u32 b,u32 c){ lastObj=s; lastFn=a;
   if(peSlot<0){ if(ClassName(a)=="Function"){ peSlot=I; gameThread=GetCurrentThreadId(); Log("ProcessEvent is candidate %d (%08x), first call %s",I,cands[I],Path(a).c_str()); } }
   if(I==peSlot&&GetCurrentThreadId()==gameThread){ static DWORD last; static bool busy; DWORD t=GetTickCount(); static u32 tickFn; if(!busy&&(a==tickFn||(!tickFn&&t-last>=30&&Name(a)=="PlayerTick"))){ tickFn=a; livePc=s; /* only during a normal player update, never halfway through a map change */ busy=true; last=t; Tick(); busy=false; } }
   if(I==peSlot&&GetCurrentThreadId()==gameThread)SkipIntro(s,a);
-  if(I==peSlot&&GetCurrentThreadId()==gameThread&&getenv("QCAP_DIAG")){ static std::map<u32,int> n; static DWORD at; n[a]++; DWORD t=GetTickCount(); if(t-at>5000){ at=t; std::string o; for(auto&k:n)if(k.second>20)o+=Name(k.first)+"="+std::to_string(k.second)+" "; Log("DIAG %s",o.c_str()); n.clear(); } }
+  if(I==peSlot&&GetCurrentThreadId()==gameThread&&diag){ static std::map<u32,int> n; static DWORD at; n[a]++; DWORD t=GetTickCount(); if(t-at>5000){ at=t; std::string o; for(auto&k:n)if(k.second>20)o+=Name(k.first)+"="+std::to_string(k.second)+" "; Log("DIAG %s",o.c_str()); n.clear(); } }
   if(I==peSlot&&GetCurrentThreadId()==gameThread&&MenuBlocked(s,a))return;
   if(I==peSlot&&GetCurrentThreadId()==gameThread)MenuHook(s,a,b);
   /* paused (menu open): PlayerTick stops, but the game still calls PlayerInput on the player's input object */
@@ -72,7 +77,9 @@ static std::string Unquote(std::string s){ if(s.find("ReturnValue=")==0)s=s.subs
 static std::string Title(const std::string& map){ std::string m=Unquote(map); for(auto& t:TITLES)if(m==t[0])return t[1]; return m; }
 static void Note(const std::string& s);
 static std::map<std::string,std::string> seen; static bool primed;
-static void Watch(u32 c){ static DWORD last; DWORD t=GetTickCount(); if(t-last<250)return; last=t; Prop p; u32 a; std::map<std::string,std::string> now;
+// The results of all levels and collectibles, as raw bytes: only when these change is there anything to work out.
+static bool Changed(u32 c){ static std::string was; std::string now; Prop p; u32 a; for(auto n:{"MasterLevelList","MasterCollectibleList"})if(Resolve(c,n,p,a)){ TArr l=Rd<TArr>(a); int e=InnerOf(p).elem; if(l.num>0&&l.num<=200&&e>0&&e<4096){ size_t at=now.size(); now.resize(at+l.num*e); if(!SafeRead((void*)l.data,&now[at],l.num*e))return true; } } if(now==was)return false; was=now; return true; }
+static void Watch(u32 c){ static DWORD last; DWORD t=GetTickCount(); if(t-last<250)return; last=t; Prop p; u32 a; if(!Changed(c))return; std::map<std::string,std::string> now;
   if(Resolve(c,"MasterLevelList",p,a)){ TArr r=Rd<TArr>(a); Prop in=InnerOf(p); auto ps=Props(StructOf(in)); for(int i=0;i<r.num&&i<200;i++){ std::string nm; std::map<std::string,std::string> v; for(auto& q:ps)v[PName(q)]=Show(q,r.data+i*in.elem+q.offset,1); nm=v["LevelName"]; for(auto k:{"BestTime","LeastShiftsUsed","FinishedWithoutDying"})now["level "+nm+" "+k]=v[k]; } }
   if(Resolve(c,"MasterCollectibleList",p,a)){ TArr r=Rd<TArr>(a); Prop in=InnerOf(p); auto ps=Props(StructOf(in)); for(int i=0;i<r.num&&i<200;i++){ std::string id,f; for(auto& q:ps){ if(PName(q)=="CollectibleId")id=Show(q,r.data+i*in.elem+q.offset); if(PName(q)=="bIsCollected")f=Show(q,r.data+i*in.elem+q.offset); } now["collectible "+id]=f; } }
   if(now.empty())return; if(primed) for(auto& k:now) if(seen.count(k.first)&&seen[k.first]!=k.second) { Event(k.first+": "+seen[k.first]+" -> "+k.second); std::string f=k.first; size_t e=f.rfind(" BestTime");
@@ -91,7 +98,8 @@ static std::string Run(const std::string& line){ std::vector<std::string> w; { s
   if(w[0]=="unlock"&&w.size()>1){ if(IsCat(w[1]))locks.erase(w[1]); else lockedDims.erase(w[1]); return "unlocked "+w[1]; }
   if(w[0]=="func"&&w.size()>2){ for(int i=0;i<Count();i++){ u32 o=Obj(i); if(o&&ClassName(o)=="Function"&&Name(o)==w[2]&&Path(o).find(w[1])!=std::string::npos){ char t[200]; sprintf(t,"%s @%x flags %x ext %x native %x repoff %x\n",Path(o).c_str(),o,FuncFlags(o),Rd<u32>(o+0xa4),Rd<u32>(o+0xa8),Rd<u32>(o+0xac)); r+=t; } } return r; }
   if(w[0]=="mem"&&w.size()>2){ u32 o=Target(w[1]); if(!o)return "no object"; for(int i=0;i<atoi(w[2].c_str());i+=4){ sprintf(b,"%x:%x ",i,Rd<u32>(o+i)); r+=b; } return r; } // for looking at fields the game keeps to itself
-  if(w[0]=="ap")return Ap(w);
+  if(w[0]=="perf"){ char t[160]; for(auto& l:laps){ sprintf(t,"%s: %d times, average %.3f ms, worst %.2f ms, over 2 ms %d times\n",l.first.c_str(),l.second.n,l.second.sum/l.second.n,l.second.worst,l.second.slow); r+=t; } laps.clear(); return r+"objects "+std::to_string(Count()); }
+  if(w[0]=="ap"){ Watch_ t("client"); return Ap(w); }
   if(w[0]=="press"&&w.size()>1)return Press(w[1][0]);
   if(w[0]=="events"){ EnterCriticalSection(&cs); for(auto& e:events)r+=e+"\n"; events.clear(); LeaveCriticalSection(&cs); return r.empty()?"none":r; }
   return "?"; }
@@ -114,6 +122,6 @@ static void Keys(){ static const int vk[6]={VK_NEXT,VK_INSERT,VK_HOME,VK_PRIOR,V
 static void SkipIntro(u32 obj,u32 fn){ static int seen; if(seen>=8)return; static std::map<u32,bool> isStart; auto i=isStart.find(fn); if(i==isStart.end())i=isStart.emplace(fn,Name(fn)=="Start").first; if(!i->second)return;
   std::string k=ClassName(obj); if(k!="TryGFxUI_StartupMovie"&&k!="TryGFxUI_MainMenu")return; seen++;
   for(u32 c:Instances("TryPlayerController")){ Prop p; u32 a; if(Resolve(c,"Player",p,a)&&Rd<u32>(a)) { std::string was=CallText(c,"HasPlayedMainMenuOnce",{}),now=(CallText(c,"SetHasPlayedMainMenuOnce",{"true"}),CallText(c,"HasPlayedMainMenuOnce",{})); Log("intro: %s starts, flag %s, now %s",k.c_str(),was.c_str(),now.c_str()); } } }
-static void Tick(bool paused){ u32 c=PC(); if(c){ ApplyLocks(c); Watch(c); if(ap)MenuTitle(); if(!paused){ Notes(c); if(practice)PracticeTick(c); if(ap){ Route(c); Gate(c); } else Keys(); } } for(;;){ Cmd* k=0; EnterCriticalSection(&cs); if(!q.empty()){k=q.front();q.pop_front();} LeaveCriticalSection(&cs); if(!k)break; k->out=Run(k->in); SetEvent(k->done); } }
+static void Tick(bool paused){ Watch_ all("all"); u32 c=PC(); if(c){ { Watch_ w("locks"); ApplyLocks(c); } { Watch_ w("results"); Watch(c); } if(ap)MenuTitle(); if(!paused){ { Watch_ w("notes"); Notes(c); } if(practice){ Watch_ w("practice"); PracticeTick(c); } if(ap){ { Watch_ w("route"); Route(c); } { Watch_ w("gate"); Gate(c); } } else Keys(); } } for(;;){ Cmd* k=0; EnterCriticalSection(&cs); if(!q.empty()){k=q.front();q.pop_front();} LeaveCriticalSection(&cs); if(!k)break; k->out=Run(k->in); SetEvent(k->done); } }
 static DWORD WINAPI Client(void* v){ SOCKET s=(SOCKET)v; std::string buf; char b[2048]; int n; while((n=recv(s,b,sizeof b,0))>0){ buf.append(b,n); size_t e; while((e=buf.find('\n'))!=std::string::npos){ Cmd* c=new Cmd; c->in=buf.substr(0,e); buf.erase(0,e+1); while(!c->in.empty()&&c->in.back()=='\r')c->in.pop_back(); c->done=CreateEventA(0,1,0,0); EnterCriticalSection(&cs); q.push_back(c); LeaveCriticalSection(&cs); std::string out="timeout"; if(WaitForSingleObject(c->done,20000)==0){ out=c->out; CloseHandle(c->done); delete c; } out+="\n.\n"; send(s,out.c_str(),(int)out.size(),0); } } closesocket(s); return 0; }
 void StartBridge(){ InitializeCriticalSection(&cs); for(size_t i=0;i<cands.size()&&i<4;i++)Install((int)i); WSADATA w; WSAStartup(0x202,&w); SOCKET l=socket(AF_INET,SOCK_STREAM,0); sockaddr_in a={0}; a.sin_family=AF_INET; a.sin_port=htons((u_short)(getenv("QCAP_PORT")?atoi(getenv("QCAP_PORT")):38200)); a.sin_addr.s_addr=htonl(INADDR_LOOPBACK); if(bind(l,(sockaddr*)&a,sizeof a)){Log("bind failed");return;} listen(l,2); Log("listening on 127.0.0.1:%d",ntohs(a.sin_port)); for(;;){ SOCKET s=accept(l,0,0); if(s==INVALID_SOCKET)break; CreateThread(0,0,Client,(void*)s,0,0); } }

@@ -22,6 +22,7 @@ namespace ue {
   bool IsA(u32 obj, const char* cls);
   u32 Find(const char* cls, const char* path);             // object by class and (suffix of) path
   std::vector<u32> Instances(const char* cls);             // live instances, no defaults
+  void Track(const std::vector<std::string>& kinds); int Sweep(); void SweepAll(); std::vector<u32> Live(const char* cls); // cheap: kept up to date in slices
   struct Prop { u32 obj; std::string type; int offset; u32 mask; int elem; };
   bool FindProp(u32 klass, const char* name, Prop& out);   // searches parent classes too
   u32 FindFunc(u32 klass, const char* name);
