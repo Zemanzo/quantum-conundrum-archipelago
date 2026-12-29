@@ -16,7 +16,7 @@ static Fn3 orig[4]; static int peSlot=-1; static DWORD gameThread; static CRITIC
 struct Cmd{ std::string in,out; HANDLE done; }; static std::deque<Cmd*> q; static std::deque<std::string> events;
 static void Event(const std::string& s){ Log("EVENT %s",s.c_str()); EnterCriticalSection(&cs); events.push_back(s); LeaveCriticalSection(&cs); }
 static void Call(u32 obj,u32 fn,void* parms){ orig[peSlot](obj,0,fn,(u32)parms,0); }
-static std::vector<std::string> drawn; static int fakeKey; static float fakeX=-1,fakeY=-1; static void Tick(bool paused=false); static u32 PC(); static bool MenuBlocked(u32 obj,u32 fn); static void MenuHook(u32 obj,u32 fn,u32 parms); static void SkipIntro(u32 obj,u32 fn); static bool LockBefore(u32 o,u32 fn); static void Born(u32 o,u32 fn); static void Subtitle(u32 fn,u32 parms); static void LockAfter(u32 o);
+static std::vector<std::string> drawn; static int fakeKey; static float fakeX=-1,fakeY=-1; static void Tick(bool paused=false); static u32 PC(); static bool MenuBlocked(u32 obj,u32 fn); static void MenuHook(u32 obj,u32 fn,u32 parms); static void SkipIntro(u32 obj,u32 fn); static bool LockBefore(u32 o,u32 fn); static bool DimBlocked(u32 fn,u32 parms); static void Born(u32 o,u32 fn); static void Subtitle(u32 fn,u32 parms); static void LockAfter(u32 o);
 volatile u32 lastObj,lastFn; static u32 livePc;
 static const bool diag=getenv("QCAP_DIAG")!=0;
 template<int I> static void __fastcall Hook(u32 s,u32 e,u32 a,u32 b,u32 c){ lastObj=s; lastFn=a;
@@ -26,7 +26,7 @@ template<int I> static void __fastcall Hook(u32 s,u32 e,u32 a,u32 b,u32 c){ last
   if(I==peSlot&&GetCurrentThreadId()==gameThread)Born(s,a);
   if(I==peSlot&&GetCurrentThreadId()==gameThread)Subtitle(a,b);
   if(I==peSlot&&GetCurrentThreadId()==gameThread&&diag){ static std::map<u32,int> n; static DWORD at; n[a]++; DWORD t=GetTickCount(); if(t-at>5000){ at=t; std::string o; for(auto&k:n)if(k.second>20)o+=Name(k.first)+"="+std::to_string(k.second)+" "; Log("DIAG %s",o.c_str()); n.clear(); } }
-  if(I==peSlot&&GetCurrentThreadId()==gameThread&&MenuBlocked(s,a))return;
+  if(I==peSlot&&GetCurrentThreadId()==gameThread&&(MenuBlocked(s,a)||DimBlocked(a,b)))return;
   if(I==peSlot&&GetCurrentThreadId()==gameThread)MenuHook(s,a,b);
   /* paused (menu open): PlayerTick stops, but the game still calls PlayerInput on the player's input object */
   if(I==peSlot&&GetCurrentThreadId()==gameThread){ static u32 inFn; static DWORD at; static bool in; DWORD t=GetTickCount(); if(!in&&t-at>=30&&livePc&&Rd<u32>(s+offOuter)==livePc&&(a==inFn||(!inFn&&Name(a)=="PlayerInput"))){ inFn=a; { static DWORD lastP; if(t-lastP>5000)Log("working while paused"); lastP=t; } at=t; in=true; if(PC())Tick(true); in=false; } }

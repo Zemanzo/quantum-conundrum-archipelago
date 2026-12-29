@@ -108,6 +108,12 @@ static void ObjectLocks(u32 c){ static DWORD last; static std::set<std::string> 
 static std::string Probe(u32 c,std::set<std::string>& here){ std::set<std::string> was=locks; for(auto x:CATS)locks.insert(x); probeAll=true; SweepAll(); Scan(); probeAll=false; locks=was; Prop p; u32 a; std::string r;
   for(auto& k:held)here.insert(k.second.cat); if(Resolve(c,"Pawn",p,a)&&Rd<u32>(a))if(const std::string* s=LookedAt(c,Rd<u32>(a)))r=*s;
   for(auto i=held.begin();i!=held.end();){ Held& h=i->second; if(locks.count(h.cat)){ ++i; continue; } if(Same(h))Set(i->first,h.mask,h.wanted); i=held.erase(i); } return r; }
+// Birds and buttons can switch the dimension without asking if it's available. Not to a locked one. The rest of the level's logic goes on.
+// The finale (D_02) and the opening switch dimensions by themselves as part of the story: left alone.
+static bool DimBlocked(u32 fn,u32 parms){ if(lockedDims.empty())return false; static u32 f; if(!f&&Name(fn)=="OnSetShiftDimension")f=fn; if(fn!=f)return false; u32 act=parms?Rd<u32>(parms):0; Prop p; u32 a; if(!act||!IsA(act,"TrySeqAct_SetShiftDimension")||!Resolve(act,"ShiftDimension",p,a))return false;
+  static const char* const D[]={"","Heavy","Fluffy","SlowMo","ReverseGrav"}; static const char* const SAY[]={"","Heavy","Fluffy","Slow Motion","Reverse Gravity"}; u8 d=Rd<u8>(a); if(d<1||d>4||!lockedDims.count(D[d]))return false;
+  std::string m=Path(act); if(m.find("try_wingD_02")==0||m.find("try_wing0")==0)return false;
+  static DWORD said[5]; DWORD t=GetTickCount(); if(!said[d]||t-said[d]>45000){ said[d]=t; Note(std::string("Still locked: ")+SAY[d]); } return true; }
 // The game switches, saves and resets these objects itself. Let it do that with the value it wants, not with the locked one.
 static bool Around(u32 fn){ static std::map<u32,bool> known; auto i=known.find(fn); if(i==known.end()){ std::string n=Name(fn); i=known.emplace(fn,n=="OnToggle"||n=="ResetShiftActor"||n=="SetupShiftRoomData").first; } return i->second; }
 static bool LockBefore(u32 o,u32 fn){ if(held.empty()||!Around(fn))return false; bool any=false; for(auto& k:held)if(k.second.obj==o&&Same(k.second)){ Set(k.first,k.second.mask,k.second.wanted); any=true; } return any; }
