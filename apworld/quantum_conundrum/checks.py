@@ -39,6 +39,19 @@ def levels_with_checks(maps: list, missing: set, slot_data: dict, won: bool) -> 
             any(BASE + kind + by_map[name].number in missing for kind in (1000, 2000, 3000, 4000))]
 
 
+def check_letters(all_checks: set, missing: set, slot_data: dict, won: bool) -> list:
+    """Every level in this seed with its checks: f, c, t and s for finish, collectible, goal time and goal shifts. A capital is done."""
+    found = []
+    for level in LEVELS:
+        letters = "".join(k if BASE + n + level.number in missing else k.upper()
+                          for k, n in zip("fcts", (1000, 2000, 3000, 4000)) if BASE + n + level.number in all_checks)
+        if level.map == slot_data["final_level"]:
+            letters = "F" if won else "f"
+        if letters:
+            found.append(f"{level.map}:{letters}")
+    return found
+
+
 def ready_levels(maps: list, dims: list, still_locked: list, missing: set, slot_data: dict) -> list:
     """The levels where a missing check is possible with what you have, by the generator's own rules."""
     by_map, glitched, locked = {level.map: level for level in LEVELS}, bool(slot_data.get("logic")), locked_keys(slot_data)

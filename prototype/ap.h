@@ -6,7 +6,7 @@
 //   ap stop                           back to normal play
 extern const wchar_t* UserDir();
 static const bool practice=getenv("QCAP_PRACTICE")!=0;
-static std::set<std::string> openMaps,todoMaps,readyMaps; static std::string apKey; static std::string lastItem; static DWORD itemAt;
+static std::set<std::string> openMaps,todoMaps,readyMaps; static std::map<std::string,std::string> mapChecks; /* per level the checks it has: f, c, t, s for finish, collectible, time, shifts; a capital is done */ static std::string apKey; static std::string lastItem; static DWORD itemAt;
 static std::set<std::string> Split(const std::string& s){ std::set<std::string> r; std::stringstream ss(s); std::string x; while(std::getline(ss,x,','))if(!x.empty()&&x!="-")r.insert(x); return r; }
 static std::string MapOf(u32 c,int id){ static std::map<int,std::string> known; auto i=known.find(id); if(i!=known.end())return i->second; std::string n=Unquote(CallText(c,"GetLevelNameByID",{std::to_string(id)})); if(!n.empty())known[id]=n; return n; }
 static bool Randomized(const std::string& map){ for(auto& t:TITLES)if(map==t[0])return true; return false; }
@@ -23,7 +23,7 @@ static std::string Ap(const std::vector<std::string>& w){ u32 c=PC(); if(!c)retu
   if(k=="start"&&w.size()>2)return Start(c,w[2]);
   if(k=="say"&&w.size()>2){ Note(w[2]); if(w[2].find("Got ")==0){ lastItem=w[2]; itemAt=GetTickCount(); } return "ok"; }
   if(!ap)return "not started";
-  if(k=="state"&&w.size()>4){ auto have=Split(w[2]); for(const char* d:{"Heavy","Fluffy","SlowMo","ReverseGrav"}){ if(have.count(d))lockedDims.erase(d); else lockedDims.insert(d); } { auto l=Split(w[3]); locks.clear(); if(w[3]=="0")locks.insert("safes"); for(auto& x:l)if(IsCat(x))locks.insert(x); } openMaps=Split(w[4]); todoMaps=w.size()>5?Split(w[5]):openMaps; readyMaps=w.size()>6?Split(w[6]):todoMaps; return "ok"; }
+  if(k=="state"&&w.size()>4){ auto have=Split(w[2]); for(const char* d:{"Heavy","Fluffy","SlowMo","ReverseGrav"}){ if(have.count(d))lockedDims.erase(d); else lockedDims.insert(d); } { auto l=Split(w[3]); locks.clear(); if(w[3]=="0")locks.insert("safes"); for(auto& x:l)if(IsCat(x))locks.insert(x); } openMaps=Split(w[4]); todoMaps=w.size()>5?Split(w[5]):openMaps; readyMaps=w.size()>6?Split(w[6]):todoMaps; mapChecks.clear(); if(w.size()>7)for(auto& s:Split(w[7])){ size_t i=s.find(':'); if(i!=std::string::npos)mapChecks[s.substr(0,i)]=s.substr(i+1); } return "ok"; }
   if(practice&&k!="poll"&&k!="state"&&k!="stop")return Practice(c,w);
   if(k=="poll")return Poll(c);
   if(k=="stop"){ ap=false; lockedDims.clear(); locks.clear(); return "ok"; }
@@ -49,15 +49,16 @@ static void Gate(u32 c){ static DWORD last,since; static bool sent; static int p
   if(sent||t-since<5000||!h)return; sent=true; int id=target.empty()?-1:IdOf(c,target); Log("AP: %s, on to %s (%d)",m.c_str(),target.c_str(),id); if(id>=0)CallText(c,"SetPlayerCurrentLevelID",{std::to_string(id)});
   ResetSubtitles(c,"leaving the level"); if(Resolve(h,"OpenMenuLevelDestination",p,a))*(u8*)a=id>=0?1:0; CallText(h,"OpenLevelFromMenu",{}); }
 // ---- menus: mark locked levels in the level select, and show new items in the title while no level is on screen ----
-static u32 titleOf;
+static u32 titleOf,levelMenu; static bool overview; static bool OverviewKeys(); // overview: the list of all levels is on screen
 static void MenuHook(u32 obj,u32 fn,u32 parms){ if(!ap)return; static std::map<u32,int> kind; auto i=kind.find(fn); if(i==kind.end()){ std::string n=Name(fn); i=kind.emplace(fn,n=="SetLevelListPropertiesAndObjects"?1:n=="WidgetInitialized"?2:0).first; } if(!i->second)return;
   Prop q; std::map<std::string,u32> v; std::map<std::string,std::string> nm; for(auto& x:Props(fn)){ if(x.type=="ObjectProperty")v[PName(x)]=Rd<u32>(parms+x.offset); else if(x.type=="NameProperty")nm[PName(x)]=NameAt(parms+x.offset); }
-  if(i->second==2){ std::string k=ClassName(obj); if(nm["WidgetName"]=="lblTitle"&&(k=="TryGFxUI_LevelSelectAndStatsMenu"||k=="TryGFxUI_LevelChallengeMenu"))titleOf=v["Widget"]; return; }
+  if(i->second==2){ std::string k=ClassName(obj); if(k=="TryGFxUI_LevelSelectAndStatsMenu")levelMenu=obj; if(nm["WidgetName"]=="lblTitle"&&(k=="TryGFxUI_LevelSelectAndStatsMenu"||k=="TryGFxUI_LevelChallengeMenu"))titleOf=v["Widget"]; return; }
   u32 list=v["DataProvider"]; if(!list)return; for(int n=0;n<40;n++){ std::string e=CallText(list,"GetElementObject",{std::to_string(n),"None"}); size_t at=e.find('@'); u32 o=at==std::string::npos?0:strtoul(e.c_str()+at+1,0,16); if(!o)break;
     std::string map=Unquote(CallText(o,"GetString",{"name"})); if(!Randomized(map))continue; std::string mark=!openMaps.count(map)?"[LOCKED] ":!todoMaps.count(map)?"[DONE] ":""; if(!mark.empty())CallText(o,"SetString",{"label",mark+Title(map)}); } }
 static void MenuTitle(){ if(lastItem.empty()||!Alive(titleOf)||GetTickCount()-itemAt>60000)return; static u32 on; static std::string shown; if(on==titleOf&&shown==lastItem)return; on=titleOf; shown=lastItem; CallText(titleOf,"SetString",{"text",lastItem}); Log("menu title: %s",lastItem.c_str()); }
-static bool MenuBlocked(u32 obj,u32 fn){ if(!ap)return false; static std::map<u32,int> kind; auto i=kind.find(fn); if(i==kind.end()){ std::string n=Name(fn); int k=(n=="OnPlaySelectedLevel"||n=="OnPlaySelectedLevelAsChallenge")?1:(n=="OnContinueGame"||n=="OnNewGame")?2:0; i=kind.emplace(fn,k).first; }
+static bool MenuBlocked(u32 obj,u32 fn){ if(!ap)return false; static std::map<u32,int> kind; auto i=kind.find(fn); if(i==kind.end()){ std::string n=Name(fn); int k=(n=="OnPlaySelectedLevel"||n=="OnPlaySelectedLevelAsChallenge")?1:n=="OnShowLeaderboardsForLevel"?3:n=="OnBackToPreviousScreen"?4:(n=="OnContinueGame"||n=="OnNewGame")?2:0; i=kind.emplace(fn,k).first; }
   if(!i->second)return false; if(i->second==2){ CallText(obj,"OnLevelSelectAndStats",{}); return true; } // these would ignore which levels you have
+  if(overview&&obj==levelMenu)return i->second!=4||OverviewKeys(); if(i->second>2)return false; // the hidden list of the game must not start anything; Enter picks a level, also when the game thinks Back is selected
   u32 c=PC(); std::string m=c?MapOf(c,atoi(Unquote(CallText(obj,"GetSelectedLevelId",{})).c_str())):""; bool no=!openMaps.count(m); Log("AP: picked %s, %s",m.c_str(),no?"locked":"open"); return no; }
 
 // ---- practice mode: every level open, no server; the panel (practice-panel.ps1) and two keys switch the locks ----

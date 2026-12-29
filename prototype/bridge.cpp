@@ -6,6 +6,7 @@
 #include <functional>
 #include <unordered_map>
 #include <ctime>
+#include <algorithm>
 using namespace ue;
 typedef void(__fastcall* Fn3)(u32 self,u32 edx,u32 a,u32 b,u32 c);
 // Stopwatch: how long the mod keeps the game waiting, per part ("perf" shows and clears it).
@@ -15,7 +16,7 @@ static Fn3 orig[4]; static int peSlot=-1; static DWORD gameThread; static CRITIC
 struct Cmd{ std::string in,out; HANDLE done; }; static std::deque<Cmd*> q; static std::deque<std::string> events;
 static void Event(const std::string& s){ Log("EVENT %s",s.c_str()); EnterCriticalSection(&cs); events.push_back(s); LeaveCriticalSection(&cs); }
 static void Call(u32 obj,u32 fn,void* parms){ orig[peSlot](obj,0,fn,(u32)parms,0); }
-static std::vector<std::string> drawn; static void Tick(bool paused=false); static u32 PC(); static bool MenuBlocked(u32 obj,u32 fn); static void MenuHook(u32 obj,u32 fn,u32 parms); static void SkipIntro(u32 obj,u32 fn); static bool LockBefore(u32 o,u32 fn); static void Born(u32 o,u32 fn); static void Subtitle(u32 fn,u32 parms); static void LockAfter(u32 o);
+static std::vector<std::string> drawn; static int fakeKey; static float fakeX=-1,fakeY=-1; static void Tick(bool paused=false); static u32 PC(); static bool MenuBlocked(u32 obj,u32 fn); static void MenuHook(u32 obj,u32 fn,u32 parms); static void SkipIntro(u32 obj,u32 fn); static bool LockBefore(u32 o,u32 fn); static void Born(u32 o,u32 fn); static void Subtitle(u32 fn,u32 parms); static void LockAfter(u32 o);
 volatile u32 lastObj,lastFn; static u32 livePc;
 static const bool diag=getenv("QCAP_DIAG")!=0;
 template<int I> static void __fastcall Hook(u32 s,u32 e,u32 a,u32 b,u32 c){ lastObj=s; lastFn=a;
@@ -94,6 +95,7 @@ static std::string Run(const std::string& line){ std::vector<std::string> w; { s
   if(w[0]=="props"&&w.size()>1){ u32 o=Target(w[1]); if(!o)return "no object"; for(u32 k=Rd<u32>(o+offClass);k;k=0) for(auto& p:Props(k)) r+=PName(p)+" = "+Show(p,o+p.offset,2)+"\n"; return r; }
   if(w[0]=="get"&&w.size()>2){ u32 o=Target(w[1]),a; Prop p; if(!o)return "no object"; for(size_t i=2;i<w.size();i++) r+=(i>2?"\n":"")+w[i]+" = "+(Resolve(o,w[i],p,a)?Show(p,a):"?"); return r; }
   if(w[0]=="set"&&w.size()>3){ u32 o=Target(w[1]),a; Prop p; if(!o||!Resolve(o,w[2],p,a))return "not found"; return Put(p,a,w[3])?"ok "+Show(p,a):"bad type"; }
+  if(w[0]=="fake"&&w.size()>3){ fakeX=(float)atof(w[1].c_str()); fakeY=(float)atof(w[2].c_str()); fakeKey=atoi(w[3].c_str()); return "ok"; }
   if(w[0]=="drawn"){ std::string s; for(auto& l:drawn)s+=l+"\n"; return s; }
   if(w[0]=="call"&&w.size()>2){ u32 o=Target(w[1]); if(!o)return "no object"; return CallText(o,w[2],std::vector<std::string>(w.begin()+3,w.end())); }
   if(w[0]=="fire"&&w.size()>2){ u32 o=Target(w[1]); if(!o)return "no object"; return CallText(o,w[2],std::vector<std::string>(w.begin()+3,w.end()),true); } // like call, but through the hook, as the game does it
@@ -126,6 +128,6 @@ static void Keys(){ static const int vk[6]={VK_NEXT,VK_INSERT,VK_HOME,VK_PRIOR,V
 static void SkipIntro(u32 obj,u32 fn){ static int seen; if(seen>=8)return; static std::map<u32,bool> isStart; auto i=isStart.find(fn); if(i==isStart.end())i=isStart.emplace(fn,Name(fn)=="Start").first; if(!i->second)return;
   std::string k=ClassName(obj); if(k!="TryGFxUI_StartupMovie"&&k!="TryGFxUI_MainMenu")return; seen++;
   for(u32 c:Instances("TryPlayerController")){ Prop p; u32 a; if(Resolve(c,"Player",p,a)&&Rd<u32>(a)) { std::string was=CallText(c,"HasPlayedMainMenuOnce",{}),now=(CallText(c,"SetHasPlayedMainMenuOnce",{"true"}),CallText(c,"HasPlayedMainMenuOnce",{})); Log("intro: %s starts, flag %s, now %s",k.c_str(),was.c_str(),now.c_str()); } } }
-static void Tick(bool paused){ Watch_ all("all"); u32 c=PC(); if(c){ { Watch_ w("locks"); ApplyLocks(c); } { Watch_ w("results"); Watch(c); } if(ap)MenuTitle(); MenuDraw(c); if(!paused){ { Watch_ w("notes"); Notes(c); OldLines(c); } if(practice){ Watch_ w("practice"); PracticeTick(c); } if(ap){ { Watch_ w("route"); Route(c); } { Watch_ w("gate"); Gate(c); } } else Keys(); } } for(;;){ Cmd* k=0; EnterCriticalSection(&cs); if(!q.empty()){k=q.front();q.pop_front();} LeaveCriticalSection(&cs); if(!k)break; k->out=Run(k->in); SetEvent(k->done); } }
+static void Tick(bool paused){ Watch_ all("all"); u32 c=PC(); if(c){ { Watch_ w("locks"); ApplyLocks(c); } { Watch_ w("results"); Watch(c); } if(ap)MenuTitle(); MenuDraw(c); { Watch_ w("overview"); Overview(c); } if(!paused){ { Watch_ w("notes"); Notes(c); OldLines(c); } if(practice){ Watch_ w("practice"); PracticeTick(c); } if(ap){ { Watch_ w("route"); Route(c); } { Watch_ w("gate"); Gate(c); } } else Keys(); } } for(;;){ Cmd* k=0; EnterCriticalSection(&cs); if(!q.empty()){k=q.front();q.pop_front();} LeaveCriticalSection(&cs); if(!k)break; k->out=Run(k->in); SetEvent(k->done); } }
 static DWORD WINAPI Client(void* v){ SOCKET s=(SOCKET)v; std::string buf; char b[2048]; int n; while((n=recv(s,b,sizeof b,0))>0){ buf.append(b,n); size_t e; while((e=buf.find('\n'))!=std::string::npos){ Cmd* c=new Cmd; c->in=buf.substr(0,e); buf.erase(0,e+1); while(!c->in.empty()&&c->in.back()=='\r')c->in.pop_back(); c->done=CreateEventA(0,1,0,0); EnterCriticalSection(&cs); q.push_back(c); LeaveCriticalSection(&cs); std::string out="timeout"; if(WaitForSingleObject(c->done,20000)==0){ out=c->out; CloseHandle(c->done); delete c; } out+="\n.\n"; send(s,out.c_str(),(int)out.size(),0); } } closesocket(s); return 0; }
 void StartBridge(){ InitializeCriticalSection(&cs); for(size_t i=0;i<cands.size()&&i<4;i++)Install((int)i); WSADATA w; WSAStartup(0x202,&w); SOCKET l=socket(AF_INET,SOCK_STREAM,0); sockaddr_in a={0}; a.sin_family=AF_INET; a.sin_port=htons((u_short)(getenv("QCAP_PORT")?atoi(getenv("QCAP_PORT")):38200)); a.sin_addr.s_addr=htonl(INADDR_LOOPBACK); if(bind(l,(sockaddr*)&a,sizeof a)){Log("bind failed");return;} listen(l,2); Log("listening on 127.0.0.1:%d",ntohs(a.sin_port)); for(;;){ SOCKET s=accept(l,0,0); if(s==INVALID_SOCKET)break; CreateThread(0,0,Client,(void*)s,0,0); } }

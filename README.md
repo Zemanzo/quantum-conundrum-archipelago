@@ -10,6 +10,7 @@ This is an early test version, and it is not affiliated with the makers of the g
 - `logic: glitched` allows tricks, and `glitched_exclude` leaves levels out of it.
 - `level_locks: none` opens every level from the start, so that only dimensions and puzzle elements are locked.
 - The pause menu shows which dimensions and elements are still locked.
+- Level Select is one list of every level per wing, with what is locked, done, or still has checks.
 
 ## What is where
 - `prototype/`: the mod, a `dinput8.dll` that loads next to the game. `build.bat` builds it with the Visual Studio 2022 C++ tools (32-bit).

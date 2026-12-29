@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from CommonClient import ClientCommandProcessor, CommonContext, get_base_parser, gui_enabled, handle_url_arg, logger, server_loop
 from NetUtils import ClientStatus
 
-from .checks import find_checks, levels_with_checks, ready_levels, wanted_state
+from .checks import check_letters, find_checks, levels_with_checks, ready_levels, wanted_state
 from .items import GAME
 from .locations import location_name_to_id
 
@@ -95,7 +95,8 @@ class QCContext(CommonContext):
                 dims, locked, maps = wanted_state(self.item_list(), self.slot_data, self.finished_count())
                 todo = levels_with_checks(maps, set(self.missing_locations), self.slot_data, self.finished_game)
                 state = f"ap state {','.join(dims) or '-'} {','.join(locked) or '-'} {','.join(maps) or '-'} " \
-                        f"{','.join(todo) or '-'} {','.join(ready_levels(todo, dims, locked, set(self.missing_locations), self.slot_data)) or '-'}"
+                        f"{','.join(todo) or '-'} {','.join(ready_levels(todo, dims, locked, set(self.missing_locations), self.slot_data)) or '-'} " \
+                        f"{','.join(check_letters(self.server_locations, set(self.missing_locations), self.slot_data, self.finished_game)) or '-'}"
                 if state != shown_state and await ask(state) == "ok":
                     shown_state = state
                 if self.announced >= 0:
