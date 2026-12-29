@@ -96,6 +96,7 @@ static std::string Run(const std::string& line){ std::vector<std::string> w; { s
   if(w[0]=="get"&&w.size()>2){ u32 o=Target(w[1]),a; Prop p; if(!o)return "no object"; for(size_t i=2;i<w.size();i++) r+=(i>2?"\n":"")+w[i]+" = "+(Resolve(o,w[i],p,a)?Show(p,a):"?"); return r; }
   if(w[0]=="set"&&w.size()>3){ u32 o=Target(w[1]),a; Prop p; if(!o||!Resolve(o,w[2],p,a))return "not found"; return Put(p,a,w[3])?"ok "+Show(p,a):"bad type"; }
   if(w[0]=="fake"&&w.size()>3){ fakeX=(float)atof(w[1].c_str()); fakeY=(float)atof(w[2].c_str()); fakeKey=atoi(w[3].c_str()); return "ok"; }
+  if(w[0]=="freed")return std::to_string(freed)+" fields in freed lists, "+std::to_string(saved)+" already used for something else";
   if(w[0]=="drawn"){ std::string s; for(auto& l:drawn)s+=l+"\n"; return s; }
   if(w[0]=="call"&&w.size()>2){ u32 o=Target(w[1]); if(!o)return "no object"; return CallText(o,w[2],std::vector<std::string>(w.begin()+3,w.end())); }
   if(w[0]=="fire"&&w.size()>2){ u32 o=Target(w[1]); if(!o)return "no object"; return CallText(o,w[2],std::vector<std::string>(w.begin()+3,w.end()),true); } // like call, but through the hook, as the game does it

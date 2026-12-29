@@ -11,13 +11,19 @@ struct Vec{ float x,y,z; };
 struct Field{ int off; u32 mask; };  // mask 0: a whole float
 static bool FieldOf(u32 o,const char* name,Field& f){ static std::map<std::pair<u32,std::string>,Field> known; u32 k=Rd<u32>(o+offClass); auto key=std::make_pair(k,std::string(name)); auto i=known.find(key); if(i==known.end()){ Prop p; Field n={-1,0}; if(FindProp(k,name,p)){ n.off=p.offset; n.mask=p.type=="BoolProperty"?p.mask:0; } i=known.emplace(key,n).first; } f=i->second; return f.off>=0; }
 static bool Exists(u32 o){ int i=o?Rd<int>(o+0x20,-1):-1; return i>=0&&i<Count()&&Obj(i)==o; }
-struct Held{ std::string cat; u32 obj,cls,mask,locked,wanted; };
+struct Held{ std::string cat; u32 obj,cls,mask,locked,wanted; u32 list,data; int index; }; // list: the field is in the memory of a list of the object, which the game can free while the object still exists
 static std::map<u32,Held> held; // address of the field -> its lock
 static u32 Get(u32 at,u32 mask){ u32 v=Rd<u32>(at); return mask?(v&mask?1:0):v; }
 static void Set(u32 at,u32 mask,u32 v){ u32 old=Rd<u32>(at),x=mask?(v?old|mask:old&~mask):v; if(x!=old)*(u32*)at=x; }
-static bool Same(const Held& h){ return Exists(h.obj)&&Rd<u32>(h.obj+offClass)==h.cls; }
-static void HoldAt(u32 o,const char* cat,u32 at,u32 mask,u32 lockedValue){ if(held.count(at))return; Held h={cat,o,Rd<u32>(o+offClass),mask,lockedValue,Get(at,mask)}; held[at]=h; Set(at,mask,lockedValue); }
+static bool Same(const Held& h){ if(!Exists(h.obj)||Rd<u32>(h.obj+offClass)!=h.cls)return false; if(!h.list)return true; TArr t=Rd<TArr>(h.obj+h.list); return t.data==h.data&&h.index<t.num; }
+static int freed,saved; // for tests: fields in lists that the game has freed, and how many of those had other contents by then
+static void HoldAt(u32 o,const char* cat,u32 at,u32 mask,u32 lockedValue,u32 list=0,u32 data=0,int index=0){ auto i=held.find(at); if(i!=held.end()){ if(i->second.obj==o&&Same(i->second))return; held.erase(i); } Held h={cat,o,Rd<u32>(o+offClass),mask,lockedValue,Get(at,mask),list,data,index}; held[at]=h; Set(at,mask,lockedValue); }
 static void Hold(u32 o,const char* cat,const char* field,u32 lockedValue){ Field f; if(FieldOf(o,field,f))HoldAt(o,cat,o+f.off,f.mask,lockedValue); }
+// Restarting a level copies its logic, with our cuts in it. So don't take what a wire is now for what it should be: they are all whole, but for these.
+static u32 ShipsCut(u32 o,int n){ if(n)return 0; std::string p=Path(o); auto is=[&](const char* level,const char* step){ size_t k=strlen(step); return p.find(level)!=std::string::npos&&p.size()>k&&!p.compare(p.size()-k,k,step); };
+  return is("wingA_13",".TrySeqAct_ActorFactory_5")||is("wingE_04",".SeqEvent_Touch_30")||is("wingF_04",".SeqEvent_Touch_28")||is("wingF_04",".SeqEvent_Touch_7"); }
+// Cuts one wire (an entry of InputLinks or OutputLinks) of a step in the level's logic.
+static void HoldLink(u32 o,const char* cat,const char* list,int n){ Prop p,q; u32 a,at; if(!Resolve(o,list,p,a)||!Resolve(o,std::string(list)+"["+std::to_string(n)+"].bDisabled",q,at))return; HoldAt(o,cat,at,q.mask,1,a-o,Rd<TArr>(a).data,n); held[at].wanted=ShipsCut(o,n); }
 static u32 F32(float v){ return *(u32*)&v; }
 static std::string LowMesh(u32 o){ std::string m=MeshOf(o); for(auto& c:m)c=(char)tolower(c); return m; }
 // What a carried object counts as, or nothing.
@@ -52,13 +58,13 @@ static bool MadeByDolli(u32 o){ Prop p; u32 a; for(int i=0;i<4;i++){ if(!Resolve
 static void Scan(){ auto L=[&](const char* c){ return locks.count(c)>0; };
   if(L("safes")||L("furniture")||L("light")||L("birds")||L("vats")) for(u32 o:Live("TryKActor")){ static std::map<u32,std::pair<u32,const char*>> cat; u32 mesh=0; Prop p; u32 a; if(Resolve(o,"StaticMeshComponent.StaticMesh",p,a))mesh=Rd<u32>(a); auto& k=cat[o]; if(k.first!=mesh||!mesh){ k.first=mesh; k.second=CarryCat(o); } if(k.second&&L(k.second)){ Hold(o,k.second,"bActorNotGrabbable",1); if(!probeAll&&!strcmp(k.second,"furniture")&&!gone.count(o))fresh.push_back(o); } }
   // Birds that work a button: they stay upright, and their signal to press it is cut. Pressing the button by hand has its own signal.
-  if(L("birds")){ for(u32 o:Live("TryBird"))if(InLevel(o))Hold(o,"birds","TimerToWaitUpright",F32(3.f)); for(u32 ev:Live("TrySeqEvent_BirdActions")){ Prop q; u32 at; if(InLevel(ev)&&Resolve(ev,"OutputLinks[0].bDisabled",q,at))HoldAt(ev,"birds",at,q.mask,1); } }
+  if(L("birds")){ for(u32 o:Live("TryBird"))if(InLevel(o))Hold(o,"birds","TimerToWaitUpright",F32(3.f)); for(u32 ev:Live("TrySeqEvent_BirdActions"))if(InLevel(ev))HoldLink(ev,"birds","OutputLinks",0); }
   if(L("scales")) for(u32 o:Live("TryWeighingActor"))if(InLevel(o))Hold(o,"scales","bActive",0);
   if(L("buttons")) for(u32 o:Live("TryButton"))if(ClassName(o)=="TryButton"&&InLevel(o))Hold(o,"buttons","bActive",0); // not TryCollectible, which is a button too
   if(L("ids")) for(u32 o:Live("TryDimensionReceptacle"))if(InLevel(o))Hold(o,"ids","bActive",0);
   if(L("dollis")) for(u32 o:Live("TryDolli"))if(InLevel(o)&&Arch(o).find("robot_door")==std::string::npos)Hold(o,"dollis","bStallBurping",1); // robot doors only send out robots
   // What a DOLLI makes comes from a script step that puts it at the DOLLI's mouth, not from the DOLLI: close the way into that step.
-  if(L("dollis")) for(u32 o:Live("SeqAct_ActorFactory"))if(InLevel(o)&&MadeByDolli(o)){ Prop q; u32 at; if(Resolve(o,"InputLinks[0].bDisabled",q,at))HoldAt(o,"dollis",at,q.mask,1); }
+  if(L("dollis")) for(u32 o:Live("SeqAct_ActorFactory"))if(InLevel(o)&&MadeByDolli(o))HoldLink(o,"dollis","InputLinks",0);
   if(L("glass")) for(u32 o:Live("TryFracturedMeshActor"))if(InLevel(o))Hold(o,"glass","ImpactShatterThreshold",F32(1e9f));
   if(L("fans")) for(u32 o:Live("TryFan"))if(InLevel(o))Hold(o,"fans","bOn",0);
   if(L("pads")) for(u32 o:Live("TryBouncePad"))if(InLevel(o))Hold(o,"pads","SpringStiffness_Heavy",F32(100000.f)); // too stiff to be pressed down in Heavy, so nothing is launched
@@ -67,11 +73,11 @@ static void Scan(){ auto L=[&](const char* c){ return locks.count(c)>0; };
     if(vats.empty())for(u32 o:Live("TryShiftInterpActor")){ std::string m=LowMesh(o); if((m.find("vat_electrodes")!=std::string::npos||m.find("vat_lg_inside_glow")!=std::string::npos)&&InLevel(o)&&Resolve(o,"Location",p,a))vats.push_back(Rd<Vec>(a)); }
     if(!vats.empty())for(u32 ev:Live("SeqEvent_Touch")){ if(!InLevel(ev)||!Resolve(ev,"Originator",p,a))continue; u32 vol=Rd<u32>(a); if(!vol||!Resolve(vol,"Location",p,a))continue; Vec l=Rd<Vec>(a); bool near_=false; for(auto& v:vats){ float x=v.x-l.x,y=v.y-l.y,z=v.z-l.z; if(x*x+y*y+z*z<350.f*350.f)near_=true; }
       if(!near_||!Resolve(ev,"ClassProximityTypes",p,a))continue; TArr t=Rd<TArr>(a); if(t.num<1||Name(Rd<u32>(t.data))!="TryKActor")continue;
-      for(int n=0;n<2;n++){ Prop q; u32 at; if(Resolve(ev,("OutputLinks["+std::to_string(n)+"].bDisabled").c_str(),q,at))HoldAt(ev,"vats",at,q.mask,1); } } }
+      for(int n=0;n<2;n++)HoldLink(ev,"vats","OutputLinks",n); } }
   // (Cutting the wires behind the touch event: the event itself fires even when its bEnabled is off.)
   // Blue beams (no damage) touch a trigger volume; blocking them is what does something. Ignore that touch, after the first moments of a level have passed.
   if(L("beams")){ static std::map<u32,DWORD> since; DWORD t=GetTickCount(); for(u32 o:Live("TryBeamDevice")){ Prop p; u32 a; if(!InLevel(o)||!Resolve(o,"DamagePerSecond",p,a)||Rd<float>(a)>0)continue; if(!since.count(o))since[o]=t; if((!probeAll&&t-since[o]<3000)||!Resolve(o,"TriggerableVolumes",p,a))continue;
-      TArr v=Rd<TArr>(a); for(int i=0;i<v.num&&i<16;i++){ u32 vol=Rd<u32>(v.data+4*i); if(!vol||!Resolve(vol,"GeneratedEvents",p,a))continue; TArr e=Rd<TArr>(a); for(int k=0;k<e.num&&k<16;k++)if(u32 ev=Rd<u32>(e.data+4*k))for(int n=0;n<2;n++){ Prop q; u32 at; if(Resolve(ev,("OutputLinks["+std::to_string(n)+"].bDisabled").c_str(),q,at))HoldAt(ev,"beams",at,q.mask,1); } } } } }
+      TArr v=Rd<TArr>(a); for(int i=0;i<v.num&&i<16;i++){ u32 vol=Rd<u32>(v.data+4*i); if(!vol||!Resolve(vol,"GeneratedEvents",p,a))continue; TArr e=Rd<TArr>(a); for(int k=0;k<e.num&&k<16;k++)if(u32 ev=Rd<u32>(e.data+4*k))for(int n=0;n<2;n++)HoldLink(ev,"beams","OutputLinks",n); } } } }
 // Locked things look the same as working ones, so say it: once at the start of a level, and when you look at one from close by.
 static void Note(const std::string& s);
 // (Vats are big and their trigger is not in the middle, so be less strict there.)
@@ -87,11 +93,14 @@ static void Hints(u32 c){ static DWORD last,start; static int world=-1; static s
   static std::string look; static DWORD since; if(!cat){ look.clear(); return; } if(*cat!=look){ look=*cat; since=t; return; } // look at it for a moment
   if(t-since<500||(said.count(look)&&t-said[look]<45000))return; said[look]=t; Note("Still locked: "+CatName(look)); }
 static void ObjectLocks(u32 c){ static DWORD last; static std::set<std::string> was; DWORD t=GetTickCount(); Prop p; u32 a; static int world=-1; if(WorldNo(c)!=world){ world=WorldNo(c); held.clear(); gone.clear(); fresh.clear(); } // new map, all objects are new
-  for(auto i=held.begin();i!=held.end();){ u32 at=i->first; Held& h=i->second; if(!Same(h)){ i=held.erase(i); continue; }
+  for(auto i=held.begin();i!=held.end();){ u32 at=i->first; Held& h=i->second; if(!Same(h)){ if(h.list&&Exists(h.obj)){ freed++; if(Get(at,h.mask)!=h.locked)saved++; } i=held.erase(i); continue; }
     if(!locks.count(h.cat)){ Set(at,h.mask,h.wanted); i=held.erase(i); continue; }
     u32 v=Get(at,h.mask); if(v!=h.locked){ h.wanted=v; Set(at,h.mask,h.locked); } ++i; }
   static bool first=true; if(first){ first=false; Track({"TryKActor","TryWeighingActor","TryButton","TryDimensionReceptacle","TryDolli","TryFracturedMeshActor","TryFan","TryBouncePad","TryShiftInterpActor","SeqEvent_Touch","TryBeamDevice","TryBird","TrySeqEvent_BirdActions","SeqAct_ActorFactory"}); }
-  static int round=-1,lvl=-1; if(LevelNo(c)!=lvl){ lvl=LevelNo(c); inLevel.clear(); } int now=Sweep(); Furniture(c); if(locks.empty()){ was.clear(); return; } if(now!=round||was!=locks){ round=now; was=locks; Scan(); }
+  static int round=-1,lvl=-1; if(LevelNo(c)!=lvl){ lvl=LevelNo(c); inLevel.clear(); } int now=Sweep(); Furniture(c);
+  // Something got unlocked: go through everything once more, for copies made since the last look that still have the cut in them.
+  bool less=false; for(auto& x:was)if(!locks.count(x))less=true; if(less){ std::set<std::string> now_=locks; locks.insert(was.begin(),was.end()); SweepAll(); Scan(); locks=now_; was=locks; for(auto i=held.begin();i!=held.end();){ Held& h=i->second; if(locks.count(h.cat)){ ++i; continue; } if(Same(h))Set(i->first,h.mask,h.wanted); i=held.erase(i); } }
+  if(locks.empty()){ was.clear(); return; } if(now!=round||was!=locks){ round=now; was=locks; Scan(); }
   Hints(c);
   if(Resolve(c,"CurrentlyGrabbedObject",p,a))if(u32 o=Rd<u32>(a)){ const char* k=IsA(o,"TryKActor")?CarryCat(o):0; if(k&&locks.count(k)){ blockedGrabs++; Event(std::string("took out of hand: ")+k); CallText(c,"ManualDrop",{}); Hold(o,k,"bActorNotGrabbable",1); } } }
 // Practice mode: which kinds of lockable things does this level have, and which one are you looking at?
