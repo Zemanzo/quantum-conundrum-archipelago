@@ -1,0 +1,63 @@
+"""Turns received items into what the game may use, and the game's level results into checks. No Archipelago imports needed."""
+from .data import LEVELS
+from .locks import LOCK_BY_KEY, locked_keys
+from .logic import possible
+
+BASE = 200010000
+FINAL_MAP = "try_wingD_02"
+DIMENSIONS = {"Fluffy Dimension": "Fluffy", "Heavy Dimension": "Heavy", "Slow Motion Dimension": "SlowMo",
+              "Reverse Gravity Dimension": "ReverseGrav"}
+
+
+def wanted_state(items: list, slot_data: dict, finished: int) -> tuple:
+    """Dimensions and levels that are open now, and the kinds of things that are still locked."""
+    from .data import WINGS
+    have = set(items)
+    packs = {0} | ({1} if slot_data["desmond_debacle"] else set()) | ({2} if slot_data["ike_aramba"] else set())
+    levels = [level for level in LEVELS if level.dlc in packs]
+    maps = []
+    for level in levels:
+        key = f"Wing: {WINGS[level.wing]}" if slot_data["level_locks"] else f"Level: {level.title}"
+        if key in have and (level.map != slot_data["final_level"] or
+                            finished >= min(slot_data["levels_to_finish"], len(levels) - 1)):
+            maps.append(level.map)
+    return [d for name, d in DIMENSIONS.items() if name in have], sorted(k for k in locked_keys(slot_data) if LOCK_BY_KEY[k].item not in have), maps
+
+
+def levels_with_checks(maps: list, missing: set, slot_data: dict, won: bool) -> list:
+    """The open levels that still have something to find."""
+    by_map = {level.map: level for level in LEVELS}
+    return [name for name in maps if (name == slot_data["final_level"] and not won) or
+            any(BASE + kind + by_map[name].number in missing for kind in (1000, 2000, 3000, 4000))]
+
+
+def ready_levels(maps: list, dims: list, still_locked: list, missing: set, slot_data: dict) -> list:
+    """The levels where a missing check is possible with what you have, by the generator's own rules."""
+    by_map, glitched, locked = {level.map: level for level in LEVELS}, bool(slot_data.get("logic")), locked_keys(slot_data)
+    have = set(dims) | (locked - set(still_locked))
+    kinds = {"finish": 1000, "collectible": 2000, "time": 3000, "shifts": 4000}
+    return [name for name in maps if any(
+        possible(by_map[name], kind, glitched, locked, have) for kind, offset in kinds.items()
+        if BASE + offset + by_map[name].number in missing or (kind == "finish" and name == slot_data["final_level"]))]
+
+
+def find_checks(answer: str, slot_data: dict) -> tuple:
+    """Reads the mod's 'ap poll' answer. Returns the location ids that are done, and whether the goal is reached."""
+    by_map = {level.map: level for level in LEVELS}
+    by_collectible = {level.collectible: level for level in LEVELS if level.collectible}
+    checks, won = set(), False
+    for line in answer.splitlines():
+        word, *rest = line.split()
+        if word == "done" and rest[0] in by_map:
+            level, time, shifts = by_map[rest[0]], float(rest[1]), int(float(rest[2]))
+            if level.map == slot_data["final_level"]:
+                won = True
+                continue
+            checks.add(BASE + 1000 + level.number)
+            if time <= level.goal_time:
+                checks.add(BASE + 3000 + level.number)
+            if 0 <= shifts <= level.goal_shifts:
+                checks.add(BASE + 4000 + level.number)
+        elif word == "found" and rest[0] in by_collectible:
+            checks.add(BASE + 2000 + by_collectible[rest[0]].number)
+    return checks, won

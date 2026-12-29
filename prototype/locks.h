@@ -1,0 +1,79 @@
+// ---- locks on things in the levels (included by bridge.cpp) ----
+// Counts maps. The game may reuse the same address for the next map's player, so also look at the map's own clock, which starts again.
+static int WorldNo(u32 c){ static u32 player; static float at; static int n; Prop p; u32 a; float t=at; if(Resolve(c,"WorldInfo.RealTimeSeconds",p,a))t=Rd<float>(a); if(c!=player||t<at-0.5f)n++; player=c; at=t; return n; }
+static int LevelNo(u32 c){ static int world=-1,n; static u8 lvl; int w=WorldNo(c); Prop p; u32 a; u8 l=Resolve(c,"LevelEnum",p,a)?Rd<u8>(a):lvl; if(w!=world||l!=lvl)n++; world=w; lvl=l; return n; }
+// Every lock keeps one field of an object on its locked value and remembers what the game wanted there, so an unlock gives exactly that back.
+static const char* CATS[]={"safes","furniture","light","birds","scales","buttons","ids","dollis","glass","fans","pads","beams","vats"};
+static const char* CATNAMES[]={"Safes","Furniture","Light Items","Drinking Birds","Weighted Buttons","Buttons and Levers","IDS Power","DOLLIs","Breakable Glass","Fans","Launch Pads","Blue Beams","Dodecahedrons and Vats"};
+static std::string CatName(const std::string& s){ for(size_t i=0;i<sizeof(CATS)/sizeof(CATS[0]);i++)if(s==CATS[i])return CATNAMES[i]; return s; }
+static bool IsCat(const std::string& s){ for(auto c:CATS)if(s==c)return true; return false; }
+struct Vec{ float x,y,z; };
+struct Field{ int off; u32 mask; };  // mask 0: a whole float
+static bool FieldOf(u32 o,const char* name,Field& f){ static std::map<std::pair<u32,std::string>,Field> known; u32 k=Rd<u32>(o+offClass); auto key=std::make_pair(k,std::string(name)); auto i=known.find(key); if(i==known.end()){ Prop p; Field n={-1,0}; if(FindProp(k,name,p)){ n.off=p.offset; n.mask=p.type=="BoolProperty"?p.mask:0; } i=known.emplace(key,n).first; } f=i->second; return f.off>=0; }
+static bool Exists(u32 o){ int i=o?Rd<int>(o+0x20,-1):-1; return i>=0&&i<Count()&&Obj(i)==o; }
+struct Held{ std::string cat; u32 obj,cls,mask,locked,wanted; };
+static std::map<u32,Held> held; // address of the field -> its lock
+static u32 Get(u32 at,u32 mask){ u32 v=Rd<u32>(at); return mask?(v&mask?1:0):v; }
+static void Set(u32 at,u32 mask,u32 v){ u32 old=Rd<u32>(at),x=mask?(v?old|mask:old&~mask):v; if(x!=old)*(u32*)at=x; }
+static bool Same(const Held& h){ return Exists(h.obj)&&Rd<u32>(h.obj+offClass)==h.cls; }
+static void HoldAt(u32 o,const char* cat,u32 at,u32 mask,u32 lockedValue){ if(held.count(at))return; Held h={cat,o,Rd<u32>(o+offClass),mask,lockedValue,Get(at,mask)}; held[at]=h; Set(at,mask,lockedValue); }
+static void Hold(u32 o,const char* cat,const char* field,u32 lockedValue){ Field f; if(FieldOf(o,field,f))HoldAt(o,cat,o+f.off,f.mask,lockedValue); }
+static u32 F32(float v){ return *(u32*)&v; }
+static std::string LowMesh(u32 o){ std::string m=MeshOf(o); for(auto& c:m)c=(char)tolower(c); return m; }
+// What a carried object counts as, or nothing.
+static const char* CarryCat(u32 o){ if(IsA(o,"TryBird"))return "birds"; if(IsA(o,"TryKey")||IsA(o,"TryBouncePad")||IsA(o,"TryFan")||IsA(o,"TryConveyorBelt"))return 0; std::string m=LowMesh(o); auto has=[&](const char* s){ return m.find(s)!=std::string::npos; };
+  if(has("safe"))return "safes"; if(has("enlighten_sphere")||has("sphere_enlighten")||has("dodec"))return "vats"; if(has("chair")||has("table")||has("couch")||has("ottoman")||has("trunk")||has("armor")||has("pedastal")||has("spear"))return "furniture"; if(has("cardboard")||has("book")||has("urn")||has("lamp")||has("vase"))return "light"; return 0; }
+// Hallways between levels have buttons too; those must always work.
+static bool InLevel(u32 o){ std::string p=Path(o); if(p.compare(0,8,"try_wing"))return false; size_t e=p.find('.'); std::string m=p.substr(0,e); size_t h=m.find("_h"); return h==std::string::npos||!isdigit((u8)m[h+2]); }
+static std::vector<Vec> vats; // where the vats of this level are
+static bool inHall; // between two levels; the next one is already loaded then
+static bool probeAll; // practice mode looks once at everything that could be locked
+static std::string Arch(u32 o){ Prop p; u32 a; return Resolve(o,"ObjectArchetype",p,a)?Name(Rd<u32>(a)):""; }
+static void Scan(){ auto L=[&](const char* c){ return locks.count(c)>0; };
+  if(L("safes")||L("furniture")||L("light")||L("birds")||L("vats")) for(u32 o:Instances("TryKActor")){ static std::map<u32,std::pair<u32,const char*>> cat; u32 mesh=0; Prop p; u32 a; if(Resolve(o,"StaticMeshComponent.StaticMesh",p,a))mesh=Rd<u32>(a); auto& k=cat[o]; if(k.first!=mesh||!mesh){ k.first=mesh; k.second=CarryCat(o); } if(k.second&&L(k.second))Hold(o,k.second,"bActorNotGrabbable",1); }
+  if(L("scales")) for(u32 o:Instances("TryWeighingActor"))if(InLevel(o))Hold(o,"scales","bActive",0);
+  if(L("buttons")) for(u32 o:Instances("TryButton"))if(ClassName(o)=="TryButton"&&InLevel(o))Hold(o,"buttons","bActive",0); // not TryCollectible, which is a button too
+  if(L("ids")) for(u32 o:Instances("TryDimensionReceptacle"))if(InLevel(o))Hold(o,"ids","bActive",0);
+  if(L("dollis")) for(u32 o:Instances("TryDolli"))if(InLevel(o)&&Arch(o).find("robot_door")==std::string::npos)Hold(o,"dollis","bStallBurping",1); // robot doors only send out robots
+  if(L("glass")) for(u32 o:Instances("TryFracturedMeshActor"))if(InLevel(o))Hold(o,"glass","ImpactShatterThreshold",F32(1e9f));
+  if(L("fans")) for(u32 o:Instances("TryFan"))if(InLevel(o))Hold(o,"fans","bOn",0);
+  if(L("pads")) for(u32 o:Instances("TryBouncePad"))if(InLevel(o))Hold(o,"pads","SpringStiffness_Heavy",F32(100000.f)); // too stiff to be pressed down in Heavy, so nothing is launched
+  // Vats for the glowing dodecahedron: a trigger volume next to the vat's electrodes notices what falls in. Cut the wires behind it.
+  if(L("vats")){ static int world=-1; Prop p; u32 a; if(world!=LevelNo(PC())){ world=LevelNo(PC()); vats.clear(); }
+    if(vats.empty())for(u32 o:Instances("TryShiftInterpActor")){ std::string m=LowMesh(o); if((m.find("vat_electrodes")!=std::string::npos||m.find("vat_lg_inside_glow")!=std::string::npos)&&InLevel(o)&&Resolve(o,"Location",p,a))vats.push_back(Rd<Vec>(a)); }
+    if(!vats.empty())for(u32 ev:Instances("SeqEvent_Touch")){ if(!InLevel(ev)||!Resolve(ev,"Originator",p,a))continue; u32 vol=Rd<u32>(a); if(!vol||!Resolve(vol,"Location",p,a))continue; Vec l=Rd<Vec>(a); bool near_=false; for(auto& v:vats){ float x=v.x-l.x,y=v.y-l.y,z=v.z-l.z; if(x*x+y*y+z*z<350.f*350.f)near_=true; }
+      if(!near_||!Resolve(ev,"ClassProximityTypes",p,a))continue; TArr t=Rd<TArr>(a); if(t.num<1||Name(Rd<u32>(t.data))!="TryKActor")continue;
+      for(int n=0;n<2;n++){ Prop q; u32 at; if(Resolve(ev,("OutputLinks["+std::to_string(n)+"].bDisabled").c_str(),q,at))HoldAt(ev,"vats",at,q.mask,1); } } }
+  // (Cutting the wires behind the touch event: the event itself fires even when its bEnabled is off.)
+  // Blue beams (no damage) touch a trigger volume; blocking them is what does something. Ignore that touch, after the first moments of a level have passed.
+  if(L("beams")){ static std::map<u32,DWORD> since; DWORD t=GetTickCount(); for(u32 o:Instances("TryBeamDevice")){ Prop p; u32 a; if(!InLevel(o)||!Resolve(o,"DamagePerSecond",p,a)||Rd<float>(a)>0)continue; if(!since.count(o))since[o]=t; if((!probeAll&&t-since[o]<3000)||!Resolve(o,"TriggerableVolumes",p,a))continue;
+      TArr v=Rd<TArr>(a); for(int i=0;i<v.num&&i<16;i++){ u32 vol=Rd<u32>(v.data+4*i); if(!vol||!Resolve(vol,"GeneratedEvents",p,a))continue; TArr e=Rd<TArr>(a); for(int k=0;k<e.num&&k<16;k++)if(u32 ev=Rd<u32>(e.data+4*k))for(int n=0;n<2;n++){ Prop q; u32 at; if(Resolve(ev,("OutputLinks["+std::to_string(n)+"].bDisabled").c_str(),q,at))HoldAt(ev,"beams",at,q.mask,1); } } } } }
+// Locked things look the same as working ones, so say it: once at the start of a level, and when you look at one from close by.
+static void Note(const std::string& s);
+// (Vats are big and their trigger is not in the middle, so be less strict there.)
+static const std::string* LookedAt(u32 c,u32 pawn){ Prop p; u32 a;
+  if(!Resolve(pawn,"Location",p,a))return 0; Vec e=Rd<Vec>(a); if(Resolve(pawn,"EyeHeight",p,a))e.z+=Rd<float>(a); if(!Resolve(c,"Rotation",p,a))return 0; const float R=3.14159265f/32768; float pit=(short)Rd<int>(a)*R,yaw=(short)Rd<int>(a+4)*R; Vec d={cosf(pit)*cosf(yaw),cosf(pit)*sinf(yaw),sinf(pit)};
+  float best=0.95f; const std::string* cat=0; for(auto& k:held){ Held& h=k.second; if(!Same(h))continue; u32 o=h.obj; if(Resolve(o,"Originator",p,a)&&!(o=Rd<u32>(a)))continue; if(!Resolve(o,"Location",p,a))continue; Vec l=Rd<Vec>(a); float x=l.x-e.x,y=l.y-e.y,z=l.z-e.z,n=sqrtf(x*x+y*y+z*z); bool big=h.cat=="vats"&&o!=h.obj; if(big&&!vats.empty()){ float b=1e18f; Vec was=l; for(auto& v:vats){ float X=v.x-was.x,Y=v.y-was.y,Z=v.z-was.z,D=X*X+Y*Y+Z*Z; if(D<b){ b=D; l=v; } } x=l.x-e.x; y=l.y-e.y; z=l.z-e.z; n=sqrtf(x*x+y*y+z*z); } if(n<1||n>(big?750:450))continue; float s=(x*d.x+y*d.y+z*d.z)/n+(big?0.12f:0); if(s>best){ best=s; cat=&h.cat; } }
+  return cat; }
+static void Hints(u32 c){ static DWORD last,start; static int world=-1; static bool told; static std::map<std::string,DWORD> said; DWORD t=GetTickCount(); if(t-last<250)return; last=t;
+  if(world!=LevelNo(c)){ world=LevelNo(c); start=t; told=false; said.clear(); }
+  Prop p; u32 a; if(held.empty()||!Resolve(c,"Pawn",p,a)||!Rd<u32>(a)){ start=t; return; } u32 pawn=Rd<u32>(a);
+  if(!told){ if(inHall)start=t; if(t-start<9000)return; told=true; std::set<std::string> here; for(auto& k:held)here.insert(k.second.cat); std::string s; for(auto x:CATS)if(here.count(x))s+=(s.empty()?"":", ")+CatName(x); Note("Still locked here: "+s); return; }
+  const std::string* cat=LookedAt(c,pawn);
+  static std::string look; static DWORD since; if(!cat){ look.clear(); return; } if(*cat!=look){ look=*cat; since=t; return; } // look at it for a moment
+  if(t-since<500||(said.count(look)&&t-said[look]<45000))return; said[look]=t; Note("Still locked: "+CatName(look)); }
+static void ObjectLocks(u32 c){ static DWORD last; static std::set<std::string> was; DWORD t=GetTickCount(); Prop p; u32 a; static int world=-1; if(WorldNo(c)!=world){ world=WorldNo(c); held.clear(); } // new map, all objects are new
+  for(auto i=held.begin();i!=held.end();){ u32 at=i->first; Held& h=i->second; if(!Same(h)){ i=held.erase(i); continue; }
+    if(!locks.count(h.cat)){ Set(at,h.mask,h.wanted); i=held.erase(i); continue; }
+    u32 v=Get(at,h.mask); if(v!=h.locked){ h.wanted=v; Set(at,h.mask,h.locked); } ++i; }
+  if(locks.empty()){ was.clear(); return; } if(t-last>500||was!=locks){ last=t; was=locks; Scan(); }
+  Hints(c);
+  if(Resolve(c,"CurrentlyGrabbedObject",p,a))if(u32 o=Rd<u32>(a)){ const char* k=IsA(o,"TryKActor")?CarryCat(o):0; if(k&&locks.count(k)){ blockedGrabs++; Event(std::string("took out of hand: ")+k); CallText(c,"ManualDrop",{}); Hold(o,k,"bActorNotGrabbable",1); } } }
+// Practice mode: which kinds of lockable things does this level have, and which one are you looking at?
+static std::string Probe(u32 c,std::set<std::string>& here){ std::set<std::string> was=locks; for(auto x:CATS)locks.insert(x); probeAll=true; Scan(); probeAll=false; locks=was; Prop p; u32 a; std::string r;
+  for(auto& k:held)here.insert(k.second.cat); if(Resolve(c,"Pawn",p,a)&&Rd<u32>(a))if(const std::string* s=LookedAt(c,Rd<u32>(a)))r=*s;
+  for(auto i=held.begin();i!=held.end();){ Held& h=i->second; if(locks.count(h.cat)){ ++i; continue; } if(Same(h))Set(i->first,h.mask,h.wanted); i=held.erase(i); } return r; }
+// The game switches, saves and resets these objects itself. Let it do that with the value it wants, not with the locked one.
+static bool Around(u32 fn){ static std::map<u32,bool> known; auto i=known.find(fn); if(i==known.end()){ std::string n=Name(fn); i=known.emplace(fn,n=="OnToggle"||n=="ResetShiftActor"||n=="SetupShiftRoomData").first; } return i->second; }
+static bool LockBefore(u32 o,u32 fn){ if(held.empty()||!Around(fn))return false; bool any=false; for(auto& k:held)if(k.second.obj==o&&Same(k.second)){ Set(k.first,k.second.mask,k.second.wanted); any=true; } return any; }
+static void LockAfter(u32 o){ for(auto& k:held)if(k.second.obj==o&&Same(k.second)){ k.second.wanted=Get(k.first,k.second.mask); Set(k.first,k.second.mask,k.second.locked); } }
