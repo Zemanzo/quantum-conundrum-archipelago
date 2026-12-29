@@ -18,3 +18,9 @@ Your normal save, Steam Cloud, achievements and leaderboards are not touched. Th
 UNINSTALL
 Double-click uninstall.bat. It removes only the files that the installer added.
 Steam's "Verify integrity of game files" is not needed.
+
+
+CREDITS
+The six circles in the main menu follow the Archipelago logo,
+(c) 2022 by Krista Corkos and Christopher Wilson, CC BY-NC 4.0
+(https://creativecommons.org/licenses/by-nc/4.0/). They were changed to fit the menu.

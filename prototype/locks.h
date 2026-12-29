@@ -79,10 +79,10 @@ static const std::string* LookedAt(u32 c,u32 pawn){ Prop p; u32 a;
   if(!Resolve(pawn,"Location",p,a))return 0; Vec e=Rd<Vec>(a); if(Resolve(pawn,"EyeHeight",p,a))e.z+=Rd<float>(a); if(!Resolve(c,"Rotation",p,a))return 0; const float R=3.14159265f/32768; float pit=(short)Rd<int>(a)*R,yaw=(short)Rd<int>(a+4)*R; Vec d={cosf(pit)*cosf(yaw),cosf(pit)*sinf(yaw),sinf(pit)};
   float best=0.95f; const std::string* cat=0; for(auto& k:held){ Held& h=k.second; if(!Same(h))continue; u32 o=h.obj; if(Resolve(o,"Originator",p,a)&&!(o=Rd<u32>(a)))continue; if(!Resolve(o,"Location",p,a))continue; Vec l=Rd<Vec>(a); float x=l.x-e.x,y=l.y-e.y,z=l.z-e.z,n=sqrtf(x*x+y*y+z*z); bool big=h.cat=="vats"&&o!=h.obj; if(big&&!vats.empty()){ float b=1e18f; Vec was=l; for(auto& v:vats){ float X=v.x-was.x,Y=v.y-was.y,Z=v.z-was.z,D=X*X+Y*Y+Z*Z; if(D<b){ b=D; l=v; } } x=l.x-e.x; y=l.y-e.y; z=l.z-e.z; n=sqrtf(x*x+y*y+z*z); } if(n<1||n>(big?750:450))continue; float s=(x*d.x+y*d.y+z*d.z)/n+(big?0.12f:0); if(s>best){ best=s; cat=&h.cat; } }
   return cat; }
-static void Hints(u32 c){ static DWORD last,start; static int world=-1; static bool told; static std::map<std::string,DWORD> said; DWORD t=GetTickCount(); if(t-last<250)return; last=t;
-  if(world!=LevelNo(c)){ world=LevelNo(c); start=t; told=false; said.clear(); }
+static void Hints(u32 c){ static DWORD last,start; static int world=-1; static std::map<std::string,DWORD> said; DWORD t=GetTickCount(); if(t-last<250)return; last=t;
+  if(world!=LevelNo(c)){ world=LevelNo(c); start=t; said.clear(); }
   Prop p; u32 a; if(held.empty()||!Resolve(c,"Pawn",p,a)||!Rd<u32>(a)){ start=t; return; } u32 pawn=Rd<u32>(a);
-  if(!told){ if(inHall)start=t; if(t-start<9000)return; told=true; std::set<std::string> here; for(auto& k:held)here.insert(k.second.cat); std::string s; for(auto x:CATS)if(here.count(x))s+=(s.empty()?"":", ")+CatName(x); Note("Still locked here: "+s); return; }
+  if(inHall||t-start<3000)return;
   const std::string* cat=LookedAt(c,pawn);
   static std::string look; static DWORD since; if(!cat){ look.clear(); return; } if(*cat!=look){ look=*cat; since=t; return; } // look at it for a moment
   if(t-since<500||(said.count(look)&&t-said[look]<45000))return; said[look]=t; Note("Still locked: "+CatName(look)); }

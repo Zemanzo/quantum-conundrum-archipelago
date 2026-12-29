@@ -7,7 +7,9 @@ This is an early test version, and it is not affiliated with the makers of the g
 
 - Levels, dimensions and puzzle elements (safes, furniture, fans, DOLLIs and more) are items. Each kind of element has its own YAML option.
 - Finishing a level and finding its collectible are checks. Goal time and goal shifts are optional, and so is each DLC.
-- `logic: glitched` allows tricks.
+- `logic: glitched` allows tricks, and `glitched_exclude` leaves levels out of it.
+- `level_locks: none` opens every level from the start, so that only dimensions and puzzle elements are locked.
+- The pause menu shows which dimensions and elements are still locked.
 
 ## What is where
 - `prototype/`: the mod, a `dinput8.dll` that loads next to the game. `build.bat` builds it with the Visual Studio 2022 C++ tools (32-bit).
@@ -20,3 +22,5 @@ While the mod is installed, the game uses its own save folder, and it doesn't wr
 
 ## License
 The code in this repository is under the [MIT License](LICENSE). That does not cover Quantum Conundrum itself, which belongs to its owners.
+
+The six circles that the mod draws in the main menu follow the Archipelago logo, © 2022 by Krista Corkos and Christopher Wilson, licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). `prototype/menu.h` draws them in code, inside the Q of the game's own logo. That design is not under the MIT License.
