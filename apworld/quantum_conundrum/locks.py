@@ -15,9 +15,9 @@ class Lock(NamedTuple):
 LOCKS = (
     Lock("safes", "Safes", "lock_safes", True, "safes", "Safes can't be picked up"),
     Lock("furniture", "Furniture", "lock_furniture", True, "furniture",
-         "Chairs, tables, couches, ottomans and suits of armor can't be picked up"),
+         "Chairs, tables, couches, ottomans and suits of armor are gone from every level, also ones that would be launched or made"),
     Lock("light", "Light Items", "lock_light_items", True, "light", "Cardboard boxes, books, vases and lamps can't be picked up"),
-    Lock("birds", "Drinking Birds", "lock_drinking_birds", True, "birds", "Drinking birds can't be picked up"),
+    Lock("birds", "Drinking Birds", "lock_drinking_birds", True, "birds", "Drinking birds can't be picked up, and birds at a station stand still. You can press their button yourself"),
     Lock("scales", "Weighted Buttons", "lock_weighted_buttons", True, "weighted", "Weighted buttons don't react to anything"),
     Lock("glass", "Breakable Glass", "lock_breakable_glass", True, "glass", "Glass and windows don't break"),
     Lock("fans", "Fans", "lock_fans", True, "fans", "Fans don't run"),

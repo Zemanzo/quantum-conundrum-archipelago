@@ -12,14 +12,12 @@ for r in rows:
     if r["normal logic"] != names(T.guess(l)):
         log.append(f"{l.title}: filled in by hand, left alone"); continue
     need, why = T.guess(l), []
-    if m == "try_wingA_15" and "birds" in need:
-        need.remove("birds"); why.append("birds not needed (finished with birds locked in a play test)")
     if m in NO_RECEPTACLE and "ids" in need:
         need.remove("ids"); why.append("ids not needed (no receptacle)")
     made = [k[6:].lower() for k in elements[m] if k.startswith("F:clo_")]
-    for k in ("safes", "furniture", "light"):
+    for k in ("safes", "furniture", "light"):  # furniture stays: locked furniture is gone, and you may need to stand on it
         loose = tour[m]["things"].get(k, [0, 0])[0]
-        if k in need and not loose and not any(w in x for w in MADE[k] for x in made):
+        if k in need and k != "furniture" and not loose and not any(w in x for w in MADE[k] for x in made):
             need.remove(k); why.append(f"{T.BACK[k]} not needed (none can be picked up)")
     doubt = [T.BACK[k] for k in ("furniture", "light", "glass") if k in need]
     note = "; ".join(filter(None, [r["notes"], *why, "really needed? " + ", ".join(doubt) if doubt else ""]))

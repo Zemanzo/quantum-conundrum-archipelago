@@ -29,7 +29,7 @@ class LockSafes(DefaultOnToggle):
 
 
 class LockFurniture(DefaultOnToggle):
-    """Chairs, tables, couches, ottomans and suits of armor can't be picked up until you find the Furniture item."""
+    """Chairs, tables, couches, ottomans and suits of armor are gone from every level until you find the Furniture item."""
     display_name = "Lock Furniture"
 
 
@@ -39,7 +39,7 @@ class LockLightItems(DefaultOnToggle):
 
 
 class LockDrinkingBirds(DefaultOnToggle):
-    """Drinking birds can't be picked up until you find the Drinking Birds item."""
+    """Drinking birds can't be picked up, and birds at a station stand still, until you find the Drinking Birds item."""
     display_name = "Lock Drinking Birds"
 
 

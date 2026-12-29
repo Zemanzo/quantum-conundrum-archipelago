@@ -30,13 +30,35 @@ static bool InLevelSlow(u32 o){ std::string p=Path(o); if(p.compare(0,8,"try_win
 static std::vector<Vec> vats; // where the vats of this level are
 static bool inHall; // between two levels; the next one is already loaded then
 static bool probeAll; // practice mode looks once at everything that could be locked
+// ---- locked furniture is not there at all ----
+// Pieces are hidden and parked far below their place, without physics; after an unlock they are back where they were. The level can also bring
+// new ones, bring one back (a reset) or put a whole room to sleep, so keep looking.
+struct Gone{ u32 cls; Vec home,park; u32 phys; }; static std::map<u32,Gone> gone; static std::vector<u32> fresh; // fresh: made this moment
+static void Num(char* b,const Vec& v){ sprintf(b,"%f,%f,%f",v.x,v.y,v.z); }
+static bool Flag(u32 o,const char* n){ Field f; return FieldOf(o,n,f)&&Get(o+f.off,f.mask); }
+static bool InHallway(u32 o){ std::string p=Path(o); if(p.find(".PersistentLevel.")==std::string::npos)return true; /* a template that copies are made from */ if(!p.compare(0,8,"hallway_"))return true; std::string m=p.substr(0,p.find('.')); size_t h=m.find("_h"); return !m.compare(0,8,"try_wing")&&h!=std::string::npos&&isdigit((u8)m[h+2]); }
+// Part of the world, with a physics body? Pieces of a level that is still loading are not, and touching those crashes the game.
+static bool Ready(u32 o){ Prop p; u32 a; return Resolve(o,"StaticMeshComponent.bAttached",p,a)&&(Rd<u32>(a)&p.mask)&&Resolve(o,"StaticMeshComponent.BodyInstance",p,a)&&Rd<u32>(a); }
+static void Vanish(u32 c,u32 o){ Prop p; u32 a; char b[96]; if(!Ready(o))return; if(!Resolve(o,"Location",p,a))return; Vec l=Rd<Vec>(a); auto i=gone.find(o); if(i==gone.end()){ if(Flag(o,"bHidden")||Flag(o,"bDeleteMe")||!IsA(o,"TryKActor")||InHallway(o))return; Gone g={Rd<u32>(o+offClass),l,l,10}; i=gone.emplace(o,g).first; }
+  Gone& g=i->second; if(Resolve(c,"CurrentlyGrabbedObject",p,a)&&Rd<u32>(a)==o)CallText(c,"ManualDrop",{}); if(Resolve(o,"Physics",p,a)&&Rd<u8>(a))g.phys=Rd<u8>(a); g.home=l; g.park={l.x,l.y,l.z-20000};
+  static bool tell=getenv("QCAP_TRACE")!=0; auto T=[&](const char* w){ if(tell)Log("vanish %x %s %s at %.0f %.0f %.0f phys %u delete %d",o,Path(o).c_str(),w,l.x,l.y,l.z,g.phys,Flag(o,"bDeleteMe")); };
+  T("physics"); CallText(o,"SetPhysics",{"0"}); T("hide"); CallText(o,"SetHidden",{"true"}); T("move"); Num(b,g.park); CallText(o,"SetLocation",{b}); T("done"); }
+static void Return(u32 o,const Gone& g){ if(!Ready(o))return; char b[96]; Num(b,g.home); CallText(o,"SetLocation",{b}); if(Flag(o,"bDormant"))return; CallText(o,"SetHidden",{"false"}); char n[8]; sprintf(n,"%u",g.phys); CallText(o,"SetPhysics",{n}); Prop p; u32 a; if(Resolve(o,"StaticMeshComponent",p,a)&&Rd<u32>(a)){ CallText(Rd<u32>(a),"WakeRigidBody",{}); } }
+static void Furniture(u32 c){ bool on=locks.count("furniture")>0; if(on)for(u32 o:fresh)if(Exists(o)&&IsA(o,"TryKActor")){ const char* k=CarryCat(o); if(k&&!strcmp(k,"furniture"))Vanish(c,o); } fresh.clear();
+  for(auto i=gone.begin();i!=gone.end();){ u32 o=i->first; Gone& g=i->second; if(!Exists(o)||Flag(o,"bDeleteMe")||Rd<u32>(o+offClass)!=g.cls){ i=gone.erase(i); continue; } if(!on){ Return(o,g); i=gone.erase(i); continue; }
+    Prop p; u32 a; if(Resolve(o,"Location",p,a)){ Vec l=Rd<Vec>(a); if(fabsf(l.x-g.park.x)+fabsf(l.y-g.park.y)+fabsf(l.z-g.park.z)>50)Vanish(c,o); else if(!Flag(o,"bHidden"))CallText(o,"SetHidden",{"true"}); } ++i; } }
 static std::string Arch(u32 o){ Prop p; u32 a; return Resolve(o,"ObjectArchetype",p,a)?Name(Rd<u32>(a)):""; }
+static bool MadeByDolli(u32 o){ Prop p; u32 a; for(int i=0;i<4;i++){ if(!Resolve(o,("VariableLinks["+std::to_string(i)+"].LinkedVariables").c_str(),p,a))break; TArr v=Rd<TArr>(a); for(int k=0;k<v.num&&k<16;k++){ u32 var=Rd<u32>(v.data+4*k),b; Prop q; if(var&&Resolve(var,"ObjValue",q,b))if(u32 d=Rd<u32>(b))if(IsA(d,"TryDolli")&&Arch(d).find("robot_door")==std::string::npos)return true; } } return false; }
 static void Scan(){ auto L=[&](const char* c){ return locks.count(c)>0; };
-  if(L("safes")||L("furniture")||L("light")||L("birds")||L("vats")) for(u32 o:Live("TryKActor")){ static std::map<u32,std::pair<u32,const char*>> cat; u32 mesh=0; Prop p; u32 a; if(Resolve(o,"StaticMeshComponent.StaticMesh",p,a))mesh=Rd<u32>(a); auto& k=cat[o]; if(k.first!=mesh||!mesh){ k.first=mesh; k.second=CarryCat(o); } if(k.second&&L(k.second))Hold(o,k.second,"bActorNotGrabbable",1); }
+  if(L("safes")||L("furniture")||L("light")||L("birds")||L("vats")) for(u32 o:Live("TryKActor")){ static std::map<u32,std::pair<u32,const char*>> cat; u32 mesh=0; Prop p; u32 a; if(Resolve(o,"StaticMeshComponent.StaticMesh",p,a))mesh=Rd<u32>(a); auto& k=cat[o]; if(k.first!=mesh||!mesh){ k.first=mesh; k.second=CarryCat(o); } if(k.second&&L(k.second)){ Hold(o,k.second,"bActorNotGrabbable",1); if(!probeAll&&!strcmp(k.second,"furniture")&&!gone.count(o))fresh.push_back(o); } }
+  // Birds that work a button: they stay upright, and their signal to press it is cut. Pressing the button by hand has its own signal.
+  if(L("birds")){ for(u32 o:Live("TryBird"))if(InLevel(o))Hold(o,"birds","TimerToWaitUpright",F32(3.f)); for(u32 ev:Live("TrySeqEvent_BirdActions")){ Prop q; u32 at; if(InLevel(ev)&&Resolve(ev,"OutputLinks[0].bDisabled",q,at))HoldAt(ev,"birds",at,q.mask,1); } }
   if(L("scales")) for(u32 o:Live("TryWeighingActor"))if(InLevel(o))Hold(o,"scales","bActive",0);
   if(L("buttons")) for(u32 o:Live("TryButton"))if(ClassName(o)=="TryButton"&&InLevel(o))Hold(o,"buttons","bActive",0); // not TryCollectible, which is a button too
   if(L("ids")) for(u32 o:Live("TryDimensionReceptacle"))if(InLevel(o))Hold(o,"ids","bActive",0);
   if(L("dollis")) for(u32 o:Live("TryDolli"))if(InLevel(o)&&Arch(o).find("robot_door")==std::string::npos)Hold(o,"dollis","bStallBurping",1); // robot doors only send out robots
+  // What a DOLLI makes comes from a script step that puts it at the DOLLI's mouth, not from the DOLLI: close the way into that step.
+  if(L("dollis")) for(u32 o:Live("SeqAct_ActorFactory"))if(InLevel(o)&&MadeByDolli(o)){ Prop q; u32 at; if(Resolve(o,"InputLinks[0].bDisabled",q,at))HoldAt(o,"dollis",at,q.mask,1); }
   if(L("glass")) for(u32 o:Live("TryFracturedMeshActor"))if(InLevel(o))Hold(o,"glass","ImpactShatterThreshold",F32(1e9f));
   if(L("fans")) for(u32 o:Live("TryFan"))if(InLevel(o))Hold(o,"fans","bOn",0);
   if(L("pads")) for(u32 o:Live("TryBouncePad"))if(InLevel(o))Hold(o,"pads","SpringStiffness_Heavy",F32(100000.f)); // too stiff to be pressed down in Heavy, so nothing is launched
@@ -64,12 +86,12 @@ static void Hints(u32 c){ static DWORD last,start; static int world=-1; static b
   const std::string* cat=LookedAt(c,pawn);
   static std::string look; static DWORD since; if(!cat){ look.clear(); return; } if(*cat!=look){ look=*cat; since=t; return; } // look at it for a moment
   if(t-since<500||(said.count(look)&&t-said[look]<45000))return; said[look]=t; Note("Still locked: "+CatName(look)); }
-static void ObjectLocks(u32 c){ static DWORD last; static std::set<std::string> was; DWORD t=GetTickCount(); Prop p; u32 a; static int world=-1; if(WorldNo(c)!=world){ world=WorldNo(c); held.clear(); } // new map, all objects are new
+static void ObjectLocks(u32 c){ static DWORD last; static std::set<std::string> was; DWORD t=GetTickCount(); Prop p; u32 a; static int world=-1; if(WorldNo(c)!=world){ world=WorldNo(c); held.clear(); gone.clear(); fresh.clear(); } // new map, all objects are new
   for(auto i=held.begin();i!=held.end();){ u32 at=i->first; Held& h=i->second; if(!Same(h)){ i=held.erase(i); continue; }
     if(!locks.count(h.cat)){ Set(at,h.mask,h.wanted); i=held.erase(i); continue; }
     u32 v=Get(at,h.mask); if(v!=h.locked){ h.wanted=v; Set(at,h.mask,h.locked); } ++i; }
-  static bool first=true; if(first){ first=false; Track({"TryKActor","TryWeighingActor","TryButton","TryDimensionReceptacle","TryDolli","TryFracturedMeshActor","TryFan","TryBouncePad","TryShiftInterpActor","SeqEvent_Touch","TryBeamDevice"}); }
-  static int round=-1,lvl=-1; if(LevelNo(c)!=lvl){ lvl=LevelNo(c); inLevel.clear(); } int now=Sweep(); if(locks.empty()){ was.clear(); return; } if(now!=round||was!=locks){ round=now; was=locks; Scan(); }
+  static bool first=true; if(first){ first=false; Track({"TryKActor","TryWeighingActor","TryButton","TryDimensionReceptacle","TryDolli","TryFracturedMeshActor","TryFan","TryBouncePad","TryShiftInterpActor","SeqEvent_Touch","TryBeamDevice","TryBird","TrySeqEvent_BirdActions","SeqAct_ActorFactory"}); }
+  static int round=-1,lvl=-1; if(LevelNo(c)!=lvl){ lvl=LevelNo(c); inLevel.clear(); } int now=Sweep(); Furniture(c); if(locks.empty()){ was.clear(); return; } if(now!=round||was!=locks){ round=now; was=locks; Scan(); }
   Hints(c);
   if(Resolve(c,"CurrentlyGrabbedObject",p,a))if(u32 o=Rd<u32>(a)){ const char* k=IsA(o,"TryKActor")?CarryCat(o):0; if(k&&locks.count(k)){ blockedGrabs++; Event(std::string("took out of hand: ")+k); CallText(c,"ManualDrop",{}); Hold(o,k,"bActorNotGrabbable",1); } } }
 // Practice mode: which kinds of lockable things does this level have, and which one are you looking at?
@@ -80,3 +102,5 @@ static std::string Probe(u32 c,std::set<std::string>& here){ std::set<std::strin
 static bool Around(u32 fn){ static std::map<u32,bool> known; auto i=known.find(fn); if(i==known.end()){ std::string n=Name(fn); i=known.emplace(fn,n=="OnToggle"||n=="ResetShiftActor"||n=="SetupShiftRoomData").first; } return i->second; }
 static bool LockBefore(u32 o,u32 fn){ if(held.empty()||!Around(fn))return false; bool any=false; for(auto& k:held)if(k.second.obj==o&&Same(k.second)){ Set(k.first,k.second.mask,k.second.wanted); any=true; } return any; }
 static void LockAfter(u32 o){ for(auto& k:held)if(k.second.obj==o&&Same(k.second)){ k.second.wanted=Get(k.first,k.second.mask); Set(k.first,k.second.mask,k.second.locked); } }
+// Something new in the level: have a look at it right away, so locked furniture isn't seen for a moment first.
+static void Born(u32 o,u32 fn){ static std::unordered_map<u32,bool> known; if(!locks.count("furniture"))return; auto i=known.find(fn); if(i==known.end())i=known.emplace(fn,Name(fn)=="PostBeginPlay").first; if(i->second&&fresh.size()<500&&IsA(o,"TryKActor"))fresh.push_back(o); }
