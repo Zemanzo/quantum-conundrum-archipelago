@@ -1,7 +1,7 @@
 # Quantum Conundrum for Archipelago
 
 A mod for Quantum Conundrum (Windows, Steam) and a world for the [Archipelago](https://archipelago.gg) multiworld randomizer.
-This is an early test version, and it is not affiliated with the makers of the game.
+This is an early version, and it is not affiliated with the makers of the game.
 
 **You need your own copy of the game.** This repository holds only code written for the mod. It has no game files, and none may be added.
 
@@ -12,10 +12,14 @@ This is an early test version, and it is not affiliated with the makers of the g
 - The pause menu shows which dimensions and elements are still locked.
 - Level Select is one list of every level per wing, with what is locked, done, or still has checks.
 
+## Installing
+Download the zip from the [releases page](https://github.com/Zemanzo/quantum-conundrum-archipelago/releases/latest) and follow [INSTALL.md](INSTALL.md).
+You can use the installer, or copy the files by hand without running a script. The same page explains how to play and how to remove the mod.
+
 ## What is where
 - `prototype/`: the mod, a `dinput8.dll` that loads next to the game. `build.bat` builds it with the Visual Studio 2022 C++ tools (32-bit).
 - `apworld/`: the Archipelago world. The rules per level are in `apworld/logic_table.csv`, see `apworld/README.md`.
-- `release/`: the installer, and the script that packs a release.
+- `release/`: the installer, and the script that packs a release. `INSTALL.md` goes into the zip as `README.txt`.
 - `practice.bat`: starts a separate copy of the game with every level open and a panel to switch the locks. It expects that copy in `testgame/`.
 - `glitched-test.bat`: the same copy, but it starts one level or collectible after another with only what a glitched route in `logic_table.csv` needs,
   and marks the route when you make it. It can also test what the collectibles need in normal logic. The results go to `apworld/glitched_results.csv`.

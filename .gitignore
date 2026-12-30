@@ -3,6 +3,7 @@
 *
 !.gitignore
 !README.md
+!INSTALL.md
 !LICENSE
 !practice.bat
 !glitched-test.bat
@@ -42,4 +43,3 @@
 !release/install.bat
 !release/install.ps1
 !release/uninstall.bat
-!release/README.txt
