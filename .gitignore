@@ -5,6 +5,7 @@
 !README.md
 !LICENSE
 !practice.bat
+!glitched-test.bat
 !play-test.bat
 !check_public.py
 !prototype/
@@ -21,11 +22,14 @@
 !prototype/build.bat
 !prototype/qc.py
 !prototype/practice-panel.ps1
+!prototype/glitched-panel.ps1
+!prototype/glitched-tests.txt
 !prototype/practice-levels.txt
 !apworld/
 !apworld/README.md
 !apworld/build.py
 !apworld/logic_table.csv
+!apworld/glitched_results.csv
 !apworld/quantum_conundrum/
 !apworld/quantum_conundrum/*.py
 !apworld/quantum_conundrum/archipelago.json

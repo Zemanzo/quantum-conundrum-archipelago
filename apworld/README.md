@@ -12,8 +12,8 @@ prefilled with nearly everything the level contains, so it is stricter than the 
 `normal collectible` is the same for picking up the collectible; leave it empty when that needs the same as finishing the level.
 The four `glitched` columns are used on top of that with `logic: glitched`.
 - Words: `fluffy`, `heavy`, `slow`, `reverse`, `safes`, `furniture`, `light`, `birds`, `weighted`, `glass`, `fans`, `beams`, `pads`, `ids`, `dollis`, `buttons`, `levers`, `vats`, or `none` when nothing is needed.
-- `buttons` are the ones you press by hand, `levers` are pulled and mostly open the exit. Where a level has both and a cell only says `buttons`,
-  `make_table.py` still takes it for both, because they used to be one word (`OLD_BUTTONS`).
+- `buttons` are the ones you press by hand, `levers` are pulled and mostly open the exit. In a level that only has levers, `buttons` means those too.
+- A level with "glitched is very hard" in its notes keeps normal logic by default, see `glitched_exclude`.
 - `ids` is for putting a dimension battery in its receptacle, also putting one back. Grabbing one needs nothing, and one that starts in the
   receptacle works without `ids` until it is taken out.
 - `+` for things needed together, `or` for another way: `fluffy + safes or slow`.
@@ -27,6 +27,7 @@ The four `glitched` columns are used on top of that with `logic: glitched`.
 ## Options for the levels
 - `level_locks`: `levels` (one item per level), `wings` (one item per wing) or `none` (every level is open from the start, except the final one).
 - `glitched_exclude`: levels that keep normal logic when `logic: glitched` is on, by name or number: `glitched_exclude: [Hang Time, 28]`.
+  By default Kalodiophobia and Do The Robot, where the glitched way is very hard. Your own list replaces that, and `[]` uses glitched logic everywhere.
 
 | Number | Level | Wing |
 |---|---|---|

@@ -62,12 +62,17 @@ static bool MenuBlocked(u32 obj,u32 fn){ if(!ap)return false; static std::map<u3
   u32 c=PC(); std::string m=c?MapOf(c,atoi(Unquote(CallText(obj,"GetSelectedLevelId",{})).c_str())):""; bool no=!openMaps.count(m); Log("AP: picked %s, %s",m.c_str(),no?"locked":"open"); return no; }
 
 // ---- practice mode: every level open, no server; the panel (practice-panel.ps1) and two keys switch the locks ----
+static const bool glitchTest=getenv("QCAP_GLITCH")!=0; static std::string testKeys; // the glitched test: glitched-panel.ps1 decides what is locked, F3 starts the test again and F4 skips it
 static std::string LevelNow(u32 c){ Prop p; u32 a; return Path(c).find("try_hub")==0&&Resolve(c,"LevelEnum",p,a)?MapOf(c,Rd<u8>(a)):""; }
 static void Toggle(const std::string& cat){ if(!locks.erase(cat))locks.insert(cat); Note(CatName(cat)+(locks.count(cat)?": LOCKED":": unlocked")); }
 static void PracticeKey(u32 c,int i);
 static std::string Practice(u32 c,const std::vector<std::string>& w){ std::string k=w[1],x=w.size()>2?w[2]:""; Prop p; u32 a;
   if(k=="info"){ std::string r="level "+LevelNow(c)+"\nnext "+forceNext+"\nlocked"; for(auto& s:locks)r+=" "+s; for(auto& s:lockedDims)r+=" "+s; return r; }
   if(k=="go"){ int id=IdOf(c,x); u32 h; if(id<0||!Resolve(c,"myHUD",p,a)||!(h=Rd<u32>(a)))return "can't now"; Log("practice: go to %s",x.c_str()); ResetSubtitles(c,"leaving the level"); CallText(c,"SetPlayerCurrentLevelID",{std::to_string(id)}); if(Resolve(h,"OpenMenuLevelDestination",p,a))*(u8*)a=1; CallText(h,"OpenLevelFromMenu",{}); return "ok"; }
+  // Glitched test: forgets earlier results, locks everything except what the way needs, and starts the level.
+  if(k=="test"&&w.size()>3){ if(!glitchTest)return "only in the glitched test"; if(IdOf(c,x)<0||!Resolve(c,"myHUD",p,a)||!Rd<u32>(a))return "can't now"; auto have=Split(w[3]); CallText(c,"ResetAllPlayerStats",{});
+    lockedDims.clear(); locks.clear(); for(const char* d:{"Heavy","Fluffy","SlowMo","ReverseGrav"})if(!have.count(d))lockedDims.insert(d); for(auto q:CATS)if(!have.count(q))locks.insert(q); testKeys.clear(); return Practice(c,{"ap","go",x}); }
+  if(k=="keys"){ std::string r=testKeys.empty()?"-":testKeys; testKeys.clear(); return r; }
   if(k=="key"){ PracticeKey(c,atoi(x.c_str())); return "ok"; } // for tests
   if(k=="next"){ forceNext=x=="-"?"":x; return "ok"; }
   if(k=="door"){ std::string m=LevelNow(c); int n=0; if(m.empty())return "not in a level"; for(u32 o:Instances("SeqAct_ActivateRemoteEvent")){ std::string q=Path(o); if(q.compare(0,m.size()+5,m+"_geo.")||!Resolve(o,"EventName",p,a)||NameAt(a)!="stream_exit_door_open_lg")continue; CallText(o,"ForceActivateInput",{"0"}); n++; } if(n)Note("Exit door opened"); return n?"ok":"this level has no such door"; }
@@ -76,6 +81,6 @@ static void PracticeKey(u32 c,int i){ notes.clear(); std::set<std::string> here;
   if(!i){ if(s.empty())Note("Look at something that can be locked, from close by"); else Toggle(s); return; }
   bool any=false; for(auto& h:here)if(locks.count(h))any=true; for(auto& h:here)if(any)locks.erase(h); else locks.insert(h);
   std::string t; for(auto q:CATS)if(here.count(q))t+=(t.empty()?"":", ")+CatName(q); Note(here.empty()?"Nothing to lock here":(any?"Unlocked: ":"LOCKED: ")+t); }
-static void PracticeKeys(u32 c){ static bool was[2]; static const int vk[2]={VK_F2,VK_INSERT}; DWORD pid=0; GetWindowThreadProcessId(GetForegroundWindow(),&pid); for(int i=0;i<2;i++){ bool d=pid==GetCurrentProcessId()&&(GetAsyncKeyState(vk[i])&0x8000); if(d&&!was[i])PracticeKey(c,i); was[i]=d; } }
-static void PracticeTick(u32 c){ if(!ap){ if(Path(c).find("Default__")!=std::string::npos)return; Start(c,"practice"); for(auto& t:TITLES)openMaps.insert(t[0]); todoMaps=readyMaps=openMaps; Note("Practice mode: F2 locks or unlocks what you look at, Insert everything in this level"); }
+static void PracticeKeys(u32 c){ static bool was[2]; const int vk[2]={glitchTest?VK_F3:VK_F2,glitchTest?VK_F4:VK_INSERT}; DWORD pid=0; GetWindowThreadProcessId(GetForegroundWindow(),&pid); for(int i=0;i<2;i++){ bool d=pid==GetCurrentProcessId()&&(GetAsyncKeyState(vk[i])&0x8000); if(d&&!was[i]){ if(glitchTest)testKeys+=i?"4":"3"; else PracticeKey(c,i); } was[i]=d; } }
+static void PracticeTick(u32 c){ if(!ap){ if(Path(c).find("Default__")!=std::string::npos)return; Start(c,"practice"); for(auto& t:TITLES)openMaps.insert(t[0]); todoMaps=readyMaps=openMaps; Note(glitchTest?"Glitched test: pick a route in the panel. F3 starts it again, F4 skips it":"Practice mode: F2 locks or unlocks what you look at, Insert everything in this level"); }
   if(!forceNext.empty()&&LevelNow(c)==forceNext)forceNext.clear(); PracticeKeys(c); }

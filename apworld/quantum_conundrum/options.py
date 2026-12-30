@@ -4,6 +4,7 @@ from Options import Choice, DefaultOnToggle, OptionSet, PerGameCommonOptions, Ra
 
 from .checks import find_level
 from .data import LEVELS
+from .table import HARD
 
 
 class DesmondDebacle(Toggle):
@@ -110,9 +111,11 @@ class Logic(Choice):
 
 
 class GlitchedExclude(OptionSet):
-    """Levels that keep normal logic when the logic is glitched. Type the name of the level, or its number in order of
-    appearance (the list is in the setup guide on GitHub, in apworld/README.md). For example: [Hang Time, 28]"""
+    """Levels that keep normal logic when the logic is glitched. By default these are the levels where the glitched way is
+    very hard. A list of your own replaces them, and [] uses glitched logic everywhere. Type the name of the level, or its number
+    in order of appearance (the list is in the setup guide on GitHub, in apworld/README.md). For example: [Hang Time, 28]"""
     display_name = "Levels Without Glitched Logic"
+    default = frozenset(HARD)
     valid_keys = frozenset(level.title for level in LEVELS)
 
     @classmethod

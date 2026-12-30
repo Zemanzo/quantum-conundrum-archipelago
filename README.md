@@ -17,6 +17,8 @@ This is an early test version, and it is not affiliated with the makers of the g
 - `apworld/`: the Archipelago world. The rules per level are in `apworld/logic_table.csv`, see `apworld/README.md`.
 - `release/`: the installer, and the script that packs a release.
 - `practice.bat`: starts a separate copy of the game with every level open and a panel to switch the locks. It expects that copy in `testgame/`.
+- `glitched-test.bat`: the same copy, but it starts one level or collectible after another with only what a glitched route in `logic_table.csv` needs,
+  and marks the route when you make it. The results go to `apworld/glitched_results.csv`.
 - `check_public.py`: run before every push. It checks every file in the whole history against the game's own files, and for private details.
 
 While the mod is installed, the game uses its own save folder, and it doesn't write to Steam Cloud, achievements or leaderboards.

@@ -52,7 +52,7 @@ extern "C" HRESULT WINAPI DirectInput8Create_(HINSTANCE h,DWORD v,REFIID r,void*
 BOOL WINAPI DllMain(HINSTANCE h,DWORD why,void*){ if(why==DLL_PROCESS_ATTACH){ self=h; InitializeCriticalSection(&logCs); GetModuleFileNameW(h,dir,MAX_PATH); *wcsrchr(dir,'\\')=0; char v[8]; testMode=GetEnvironmentVariableA("QCAP_TEST",v,8)>0; Log("--- loaded, test mode %d",testMode);
     // The Steam guard and the separate settings folder are always on in this prototype, also when a person plays it.
     if(testMode&&!QuietInput()){ Log("input block failed, exiting"); TerminateProcess(GetCurrentProcess(),99); }
-    AddVectoredExceptionHandler(1,Veh); swprintf(userDir,MAX_PATH,L"%s\\..\\..\\%s",dir,testMode?L"testuser":_wgetenv(L"QCAP_PRACTICE")?L"practiceuser":L"playuser"); { wchar_t full[MAX_PATH]; if(GetFullPathNameW(userDir,MAX_PATH,full,0))wcscpy(userDir,full); } CreateDirectoryW(userDir,0); GuardInit(userDir);
+    AddVectoredExceptionHandler(1,Veh); swprintf(userDir,MAX_PATH,L"%s\\..\\..\\%s",dir,testMode?L"testuser":_wgetenv(L"QCAP_GLITCH")?L"glitchuser":_wgetenv(L"QCAP_PRACTICE")?L"practiceuser":L"playuser"); { wchar_t full[MAX_PATH]; if(GetFullPathNameW(userDir,MAX_PATH,full,0))wcscpy(userDir,full); } CreateDirectoryW(userDir,0); GuardInit(userDir);
     bool steamSafe=PatchImport("steam_api.dll","SteamRemoteStorage",GuardStorage)&PatchImport("steam_api.dll","SteamUserStats",GuardStats)&PatchImport("steam_api.dll","SteamApps",GuardApps), own=PatchImport("SHELL32.dll","SHGetFolderPathW",MyFolder);
     Log("redirect settings %d, steam writes blocked %d",own,steamSafe); if(!steamSafe||!own){ Log("guard failed, exiting"); TerminateProcess(GetCurrentProcess(),95); }
     CreateThread(0,0,testMode||getenv("QCAP_MUTE")?Muter:Unmuter,0,0,0);
