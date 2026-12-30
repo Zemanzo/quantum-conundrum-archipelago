@@ -49,6 +49,7 @@ try_wingC_08|Not Your Typical Sushi Bar|finish|ReverseGrav safes levers||
 try_wingC_07|Through The Glass Flooring|finish|SlowMo buttons levers||
 try_wingC_09|Nothin' But Vat|collectible|Fluffy scales dollis buttons vats||TCOLL_TwentyFour
 try_wingC_11|Flipping Out|finish|Fluffy ReverseGrav safes scales||TCOLL_Seventeen
+try_wingC_11|Flipping Out|collectible|Fluffy ReverseGrav safes||TCOLL_Seventeen
 try_wingC_13|I Saw The Sine|finish|ReverseGrav safes scales dollis buttons||
 try_wingC_14|Couch Surfing|finish|Fluffy Heavy ReverseGrav furniture ids dollis levers||
 try_wingC_15|Choose Wisely|finish|Fluffy safes scales ids buttons||TCOLL_Eighteen

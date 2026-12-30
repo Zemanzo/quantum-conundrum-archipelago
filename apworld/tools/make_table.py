@@ -24,19 +24,11 @@ def parse(text: str, where: str) -> list:
     return ways
 
 
-# In these levels a lever opens the exit, but finishing them doesn't ask for levers in the table. Until that's confirmed the logic asks for them anyway.
-ASK_LEVERS = {"try_wingB_05", "try_wingB_14"}
-CHECK = []
-
-
-def split(ways: list, level, col: str) -> list:
+def split(ways: list, level) -> list:
     """Levers were "buttons" at first: in a level that only has levers, "buttons" still means those."""
     have = CONTENTS[level.map]
     if "levers" in have and "buttons" not in have:
         return [tuple(sorted({"levers" if w == "buttons" else w for w in way})) for way in ways]
-    if level.map in ASK_LEVERS and "collectible" not in col and any("levers" not in way for way in ways):
-        CHECK.append(f"{level.title} ({col})")
-        return [tuple(sorted({*way, "levers"})) for way in ways]
     return ways
 
 
@@ -104,11 +96,11 @@ def write() -> None:
         if row["map"] not in known:
             raise SystemExit(f"logic_table.csv: unknown map '{row['map']}'")
         level = known[row["map"]]
-        normal[level.map] = tuple(split(parse(row["normal logic"] or "", f"{level.title}, normal logic"), level, "normal logic")) or (tuple(sorted(contains(level))),)
+        normal[level.map] = tuple(split(parse(row["normal logic"] or "", f"{level.title}, normal logic"), level)) or (tuple(sorted(contains(level))),)
         own = cell(row, "normal collectible")  # empty: the same as finishing the level
         if level.collectible and own not in ("", "-"):
-            collectible[level.map] = tuple(split(parse(own, f"{level.title}, normal collectible"), level, "normal collectible"))
-        found = {kind: tuple(split(parse(cell(row, col), f"{level.title}, {col}"), level, col)) for col, kind in KINDS.items() if cell(row, col) != "-"}
+            collectible[level.map] = tuple(split(parse(own, f"{level.title}, normal collectible"), level))
+        found = {kind: tuple(split(parse(cell(row, col), f"{level.title}, {col}"), level)) for col, kind in KINDS.items() if cell(row, col) != "-"}
         if any(found.values()):
             glitched[level.map] = {k: v for k, v in found.items() if v}
             if "glitched is very hard" in (row.get("notes") or "").lower():
@@ -122,8 +114,6 @@ def write() -> None:
                 f"\n# Levels with the note \"glitched is very hard\": these keep normal logic unless the YAML says otherwise.\nHARD = {tuple(hard)!r}\n")
     write_tests(normal, collectible, glitched, hard)
     print(f"logic table: {len(normal)} levels, its own logic for the collectible in {len(collectible)}, glitched logic in {len(glitched)}")
-    if CHECK:
-        print(f"levers added, because the exit needs one: {', '.join(CHECK)}")
 
 
 if __name__ == "__main__":
