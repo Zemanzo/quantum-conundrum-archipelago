@@ -29,6 +29,10 @@ The four `glitched` columns are used on top of that with `logic: glitched`.
 - `glitched_exclude`: levels that keep normal logic when `logic: glitched` is on, by name or number: `glitched_exclude: [Hang Time, 28]`.
   By default Kalodiophobia and Do The Robot, where the glitched way is very hard. Your own list replaces that, and `[]` uses glitched logic everywhere.
 
+## DeathLink
+`death_link: true` (off by default) kills you when someone else with DeathLink dies, and the other way around. A death that comes in while the game is paused or loading
+waits until you can play again, and in the main menu nothing happens. Type `/deathlink` in the client to turn it on or off while you play.
+
 | Number | Level | Wing |
 |---|---|---|
 | 1 | Hall Of Wonders | Blue Wing |

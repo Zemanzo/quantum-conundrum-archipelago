@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from Options import Choice, DefaultOnToggle, OptionSet, PerGameCommonOptions, Range, Toggle
+from Options import Choice, DeathLink, DefaultOnToggle, OptionSet, PerGameCommonOptions, Range, Toggle
 
 from .checks import find_level
 from .data import LEVELS
@@ -154,6 +154,12 @@ class GoalShiftChecks(Toggle):
     display_name = "Goal Shift Checks"
 
 
+class QCDeathLink(DeathLink):
+    """When you die, everyone who enabled death link dies. Of course, the reverse is true too.
+    A death that comes in while you are paused or loading waits until you can play again. In the main menu nothing happens.
+    Type /deathlink in the client to turn it on or off while you play."""
+
+
 @dataclass
 class QCOptions(PerGameCommonOptions):
     desmond_debacle: DesmondDebacle
@@ -178,3 +184,4 @@ class QCOptions(PerGameCommonOptions):
     levels_to_finish: LevelsToFinish
     goal_time_checks: GoalTimeChecks
     goal_shift_checks: GoalShiftChecks
+    death_link: QCDeathLink

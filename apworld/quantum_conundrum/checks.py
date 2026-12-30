@@ -63,6 +63,12 @@ def ready_levels(maps: list, dims: list, still_locked: list, missing: set, slot_
         if BASE + offset + by_map[name].number in missing or (kind == "finish" and name == slot_data["final_level"]))]
 
 
+def count_deaths(answer: str) -> tuple:
+    """How often the player died since the game started, and the map they are in now, from the mod's 'ap poll' answer. None without the number."""
+    lines = dict(line.split(None, 1) for line in answer.splitlines() if " " in line.strip())
+    return int(lines["deaths"]) if "deaths" in lines else None, lines.get("level", "").strip()
+
+
 def find_checks(answer: str, slot_data: dict) -> tuple:
     """Reads the mod's 'ap poll' answer. Returns the location ids that are done, and whether the goal is reached."""
     by_map = {level.map: level for level in LEVELS}

@@ -150,7 +150,7 @@ class QCWorld(World):
 
     def fill_slot_data(self) -> dict:
         data = self.options.as_dict("desmond_debacle", "ike_aramba", "level_locks", "logic", "levels_to_finish",
-                                    *(lock.option for lock in LOCKS), "goal_time_checks", "goal_shift_checks")
+                                    *(lock.option for lock in LOCKS), "goal_time_checks", "goal_shift_checks", "death_link")
         data["final_level"] = self.final.map
         data["glitched_exclude"] = sorted(self.options.glitched_exclude.value)
         return data

@@ -4,8 +4,9 @@ from collections.abc import Sequence
 
 from CommonClient import ClientCommandProcessor, CommonContext, get_base_parser, gui_enabled, handle_url_arg, logger, server_loop
 from NetUtils import ClientStatus
+from Utils import async_start
 
-from .checks import check_letters, find_checks, levels_with_checks, ready_levels, wanted_state
+from .checks import check_letters, count_deaths, find_checks, levels_with_checks, ready_levels, wanted_state
 from .items import GAME
 from .locations import location_name_to_id
 
@@ -22,6 +23,12 @@ class QCCommandProcessor(ClientCommandProcessor):
         """Lists the levels you can play now."""
         self.output("\n".join(self.ctx.open_titles()) or "No levels yet.")
 
+    def _cmd_deathlink(self):
+        """Turns DeathLink on or off, until you close the client."""
+        self.ctx.death_link = not self.ctx.death_link
+        async_start(self.ctx.update_death_link(self.ctx.death_link), name="Update DeathLink")
+        self.output(f"DeathLink is {'on' if self.ctx.death_link else 'off'}.")
+
 
 class QCContext(CommonContext):
     command_processor = QCCommandProcessor
@@ -36,6 +43,9 @@ class QCContext(CommonContext):
         self.game_ready = False
         self.announced = 0  # items already shown in the game
         self.messages: list[str] = []
+        self.death_link: bool | None = None  # None until the YAML option is known; /deathlink changes it
+        self.deaths: int | None = None  # deaths the game had counted when we last looked
+        self.killed_by = ""  # a death from someone else that the game still has to get
 
     async def server_auth(self, password_requested: bool = False):
         if password_requested and not self.password:
@@ -57,6 +67,29 @@ class QCContext(CommonContext):
             if item.player == self.slot and args["receiving"] != self.slot:
                 self.messages.append(f"Sent {self.item_names.lookup_in_slot(item.item, args['receiving'])} to "
                                      f"{self.player_names[args['receiving']]}")
+
+    def on_deathlink(self, data: dict) -> None:
+        super().on_deathlink(data)
+        if self.death_link:
+            self.killed_by = data.get("cause") or f"{data['source']} died"
+
+    async def share_deaths(self, answer: str, ask) -> None:
+        """Sends a death of the player to the others, and a death of the others to the game. The game doesn't count the deaths we cause."""
+        from .data import LEVELS
+        deaths, map_name = count_deaths(answer)
+        if deaths is None:
+            return
+        if self.deaths is not None and deaths > self.deaths and self.death_link:
+            title = next((level.title for level in LEVELS if level.map == map_name), "")
+            await self.send_death(f"{self.player_names[self.slot]} died{' in ' + title if title else ''}")
+        self.deaths = deaths
+        if self.killed_by:
+            text, self.killed_by = self.game_text(self.killed_by), ""
+            await ask(f'ap kill "{text}"')
+
+    @staticmethod
+    def game_text(text: str) -> str:
+        return " ".join(text.replace('"', "'").split()).encode("ascii", "replace").decode()[:110]
 
     def item_list(self) -> list[str]:
         return [self.item_names.lookup_in_game(item.item) for item in self.items_received]
@@ -80,6 +113,7 @@ class QCContext(CommonContext):
         """One connection to the mod. ask() sends a command and returns its answer."""
         started = ""
         shown_state = None
+        self.deaths, self.killed_by = None, ""
         while not self.exit_event.is_set():
             if self.server and self.slot and self.slot_data:
                 key = f"{self.seed}_{self.slot}"
@@ -90,6 +124,9 @@ class QCContext(CommonContext):
                         continue
                     started, shown_state = key, None
                     self.game_ready = True
+                    if self.death_link is None:
+                        self.death_link = bool(self.slot_data.get("death_link"))
+                        await self.update_death_link(self.death_link)
                     logger.info("Quantum Conundrum connected. Pick a level with Level Select in the game's menu.")
                     self.messages.append("Connected to Archipelago")
                 dims, locked, maps = wanted_state(self.item_list(), self.slot_data, self.finished_count())
@@ -105,9 +142,10 @@ class QCContext(CommonContext):
                         self.messages.append(f"Got {self.item_names.lookup_in_game(item.item)}{sender}")
                     self.announced = len(self.items_received)
                 while self.messages:
-                    text = self.messages.pop(0).replace('"', "'").encode("ascii", "replace").decode()[:110]
-                    await ask(f'ap say "{text}"')
-                await self.report(await ask("ap poll"))
+                    await ask(f'ap say "{self.game_text(self.messages.pop(0))}"')
+                answer = await ask("ap poll")
+                await self.report(answer)
+                await self.share_deaths(answer, ask)
             await asyncio.sleep(0.5)
 
     async def report(self, answer: str) -> None:

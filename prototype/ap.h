@@ -3,6 +3,7 @@
 //   ap state <dims,|-> <locked categories,|-> <maps,|-> [<maps with checks left,|-> <of those, maps you can finish with what you have,|->]   everything you have; the rest is locked
 //   ap say "<text>"                   message on screen
 //   ap poll                           results of all levels and collectibles, for the client to turn into checks
+//   ap kill "<text>"                  DeathLink: someone else died, so the player dies too as soon as that is possible
 //   ap stop                           back to normal play
 extern const wchar_t* UserDir();
 static const bool practice=getenv("QCAP_PRACTICE")!=0;
@@ -14,7 +15,8 @@ static int Ui(u32 c){ return atoi(Unquote(CallText(c,"GetCurrUIState",{})).c_str
 static std::string Start(u32 c,const std::string& key){ std::wstring f=std::wstring(UserDir())+L"\\ap_session.txt",p=std::wstring(UserDir())+L"\\cloud_profile.bin"; char old[300]=""; if(FILE* h=_wfopen(f.c_str(),L"rb")){ fread(old,1,299,h); fclose(h); }
   bool fresh=key!=old; if(fresh){ wchar_t to[MAX_PATH+40]; swprintf(to,MAX_PATH+40,L"%s.%u.bak",p.c_str(),(unsigned)time(0)); CopyFileW(p.c_str(),to,TRUE); CallText(c,"ResetAllPlayerStats",{}); CallText(c,"SavePlayerSettings",{"true"}); if(FILE* h=_wfopen(f.c_str(),L"wb")){ fwrite(key.data(),1,key.size(),h); fclose(h); } }
   ap=true; apKey=key; Log("AP start %s, new %d",key.c_str(),fresh); return fresh?"new":"same"; }
-static std::string Poll(u32 c){ Prop p; u32 a; std::string r="ui "+std::to_string(Ui(c)); if(Resolve(c,"LevelEnum",p,a))r+="\nlevel "+MapOf(c,Rd<u8>(a));
+static int deaths; static std::string killText; // DeathLink: own deaths since the game started, and a death that still has to happen
+static std::string Poll(u32 c){ Prop p; u32 a; std::string r="ui "+std::to_string(Ui(c))+"\ndeaths "+std::to_string(deaths); if(Resolve(c,"LevelEnum",p,a))r+="\nlevel "+MapOf(c,Rd<u8>(a));
   if(Resolve(c,"MasterLevelList",p,a)){ TArr l=Rd<TArr>(a); Prop in=InnerOf(p); auto ps=Props(StructOf(in)); for(int i=0;i<l.num&&i<200;i++){ std::map<std::string,std::string> v; for(auto& q:ps)v[PName(q)]=Show(q,l.data+i*in.elem+q.offset,1); if(atof(v["BestTime"].c_str())>0)r+="\ndone "+Unquote(v["LevelName"])+" "+v["BestTime"]+" "+v["LeastShiftsUsed"]; } }
   if(Resolve(c,"MasterCollectibleList",p,a)){ TArr l=Rd<TArr>(a); Prop in=InnerOf(p); auto ps=Props(StructOf(in)); for(int i=0;i<l.num&&i<200;i++){ std::map<std::string,std::string> v; for(auto& q:ps)v[PName(q)]=Show(q,l.data+i*in.elem+q.offset,1); if(v["bIsCollected"]=="true"){ int id=atoi(v["CollectibleId"].c_str()); std::string n; for(auto& q:ps)if(PName(q)=="CollectibleId")n=EnumName(q,id); r+="\nfound "+(n.empty()?v["CollectibleId"]:n); } } }
   return r; }
@@ -26,6 +28,7 @@ static std::string Ap(const std::vector<std::string>& w){ u32 c=PC(); if(!c)retu
   if(k=="state"&&w.size()>4){ auto have=Split(w[2]); for(const char* d:{"Heavy","Fluffy","SlowMo","ReverseGrav"}){ if(have.count(d))lockedDims.erase(d); else lockedDims.insert(d); } { auto l=Split(w[3]); locks.clear(); if(w[3]=="0")locks.insert("safes"); for(auto& x:l)if(IsCat(x))locks.insert(x); } openMaps=Split(w[4]); todoMaps=w.size()>5?Split(w[5]):openMaps; readyMaps=w.size()>6?Split(w[6]):todoMaps; mapChecks.clear(); if(w.size()>7)for(auto& s:Split(w[7])){ size_t i=s.find(':'); if(i!=std::string::npos)mapChecks[s.substr(0,i)]=s.substr(i+1); } return "ok"; }
   if(practice&&k!="poll"&&k!="state"&&k!="stop")return Practice(c,w);
   if(k=="poll")return Poll(c);
+  if(k=="kill"&&w.size()>2){ killText=w[2]; return "ok"; }
   if(k=="stop"){ ap=false; lockedDims.clear(); locks.clear(); return "ok"; }
   return "?"; }
 // Leaves a level that is still locked, for example when you walk on to the next one after finishing a level.
@@ -64,6 +67,16 @@ static bool MenuBlocked(u32 obj,u32 fn){ if(!ap)return false; static std::map<u3
 // ---- practice mode: every level open, no server; the panel (practice-panel.ps1) and two keys switch the locks ----
 static const bool glitchTest=getenv("QCAP_GLITCH")!=0; static std::string testKeys; // the glitched test: glitched-panel.ps1 decides what is locked, F3 starts the test again and F4 skips it
 static std::string LevelNow(u32 c){ Prop p; u32 a; return Path(c).find("try_hub")==0&&Resolve(c,"LevelEnum",p,a)?MapOf(c,Rd<u8>(a)):""; }
+// DeathLink. TryPawnPlayer.Died sets bWaitingForDeathInput and the respawn clears it, so every death shows up there. Waits while loading, paused, in a scene or already dying.
+static bool Is(u32 o,const char* n){ Prop p; u32 a; return Resolve(o,n,p,a)&&(p.type=="BoolProperty"?Rd<u32>(a)&p.mask:Rd<u8>(a)); }
+static void DeathTick(u32 c){ static bool dead; static DWORD seen,since; Prop p; u32 a; DWORD t=GetTickCount(); u32 pw=Resolve(c,"Pawn",p,a)?Rd<u32>(a):0; bool now=pw&&Is(pw,"bWaitingForDeathInput");
+  if(now&&!dead){ deaths++; Log("death %d in %s",deaths,LevelNow(c).c_str()); } dead=now; if(killText.empty()){ seen=t; return; }
+  if(now){ killText.clear(); return; } // already dying
+  u32 h=Resolve(c,"myHUD",p,a)?Rd<u32>(a):0; bool menu=h&&Resolve(h,"MainMenuMovie",p,a)&&Rd<u32>(a); // LevelEnum still has the last level in the menu
+  if(menu||!pw||LevelNow(c).empty()){ since=t; if(menu||t-seen>20000){ Log("DeathLink: not in a level, dropped"); killText.clear(); } return; } seen=t;
+  static int lvl=-1; if(lvl!=LevelNo(c)){ lvl=LevelNo(c); since=t; } if(Unquote(CallText(c,"IsLoading",{}))!="false")since=t; if(t-since<3000)return; // let the level start first
+  if(Is(pw,"bInvulnerable")||Is(c,"bIgnoreMoveInput"))return;
+  Log("DeathLink: %s",killText.c_str()); Note(killText); killText.clear(); std::string r=CallText(pw,"TakeDamage",{"100000","None","0,0,0","0,0,0","None"}); dead=Is(pw,"bWaitingForDeathInput"); Log("DeathLink: %s, dead %d",r.c_str(),dead); }
 static void Toggle(const std::string& cat){ if(!locks.erase(cat))locks.insert(cat); Note(CatName(cat)+(locks.count(cat)?": LOCKED":": unlocked")); }
 static void PracticeKey(u32 c,int i);
 static std::string Practice(u32 c,const std::vector<std::string>& w){ std::string k=w[1],x=w.size()>2?w[2]:""; Prop p; u32 a;
