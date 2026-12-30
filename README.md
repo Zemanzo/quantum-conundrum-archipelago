@@ -6,6 +6,7 @@ This is an early version, and it is not affiliated with the makers of the game.
 **You need your own copy of the game.** This repository holds only code written for the mod. It has no game files, and none may be added.
 
 - Levels, dimensions and puzzle elements (safes, furniture, fans, DOLLIs and more) are items. Each kind of element has its own YAML option.
+- The goal is to beat the final level, which opens when you have found enough Science Juice. It can also be a random level.
 - Finishing a level and finding its collectible are checks. Goal time and goal shifts are optional, and so is each DLC.
 - `logic: glitched` allows tricks, and `glitched_exclude` leaves levels out of it.
 - `level_locks: none` opens every level from the start, so that only dimensions and puzzle elements are locked.

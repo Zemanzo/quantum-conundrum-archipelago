@@ -55,7 +55,9 @@ If the Archipelago Launcher was open, close it and start it again.
 
 Type `/game` in the client to see whether it found the game, and `/levels` for the levels you can play.
 
-By default, the goal is to finish 25 levels and then the final level, "Only A Minor Setback Pt.II". The option `levels_to_finish` changes the 25.
+The goal is to beat the final level, "Only A Minor Setback Pt.II" by default. It opens when you have found enough Science Juice, by default 12 of 20.
+Level Select puts a gold frame around the final level and shows how much you have. The options `final_level`, `science_juice_available` and
+`science_juice_percentage` change this.
 
 ## Your own save
 While the mod is installed, the game keeps its saves and settings in `playuser`, inside the game folder.
