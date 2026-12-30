@@ -6,7 +6,7 @@ from CommonClient import ClientCommandProcessor, CommonContext, get_base_parser,
 from NetUtils import ClientStatus
 from Utils import async_start
 
-from .checks import check_letters, count_deaths, find_checks, levels_with_checks, ready_levels, wanted_state
+from .checks import JUICE, check_letters, count_deaths, find_checks, levels_with_checks, ready_levels, wanted_state
 from .items import GAME
 from .locations import location_name_to_id
 
@@ -20,8 +20,11 @@ class QCCommandProcessor(ClientCommandProcessor):
                     "Quantum Conundrum is not connected. Start the game with the mod, then wait a few seconds.")
 
     def _cmd_levels(self):
-        """Lists the levels you can play now."""
+        """Lists the levels you can play now, and what the final level needs."""
         self.output("\n".join(self.ctx.open_titles()) or "No levels yet.")
+        if "science_juice_required" in self.ctx.slot_data:
+            final, have, need = self.ctx.goal()
+            self.output(f"The final level is {final.title}. You have {have} {JUICE}, and need {need} of the {self.ctx.slot_data['science_juice_total']}.")
 
     def _cmd_deathlink(self):
         """Turns DeathLink on or off, until you close the client."""
@@ -99,6 +102,12 @@ class QCContext(CommonContext):
         maps = wanted_state(self.item_list(), self.slot_data, self.finished_count())[2] if self.slot_data else []
         return [level.title for level in LEVELS if level.map in maps]
 
+    def goal(self) -> tuple:
+        """The final level, and how much Science Juice there is and must be."""
+        from .data import LEVELS
+        return (next(level for level in LEVELS if level.map == self.slot_data["final_level"]), self.item_list().count(JUICE),
+                self.slot_data["science_juice_required"])
+
     def finished_count(self) -> int:
         from .data import LEVELS
         from .locations import location_name
@@ -112,7 +121,7 @@ class QCContext(CommonContext):
     async def play(self, ask) -> None:
         """One connection to the mod. ask() sends a command and returns its answer."""
         started = ""
-        shown_state = None
+        shown_state = shown_goal = None
         self.deaths, self.killed_by = None, ""
         while not self.exit_event.is_set():
             if self.server and self.slot and self.slot_data:
@@ -122,7 +131,7 @@ class QCContext(CommonContext):
                     if answer not in ("new", "same"):  # no player yet, the game is still starting
                         await asyncio.sleep(1)
                         continue
-                    started, shown_state = key, None
+                    started, shown_state, shown_goal = key, None, None
                     self.game_ready = True
                     if self.death_link is None:
                         self.death_link = bool(self.slot_data.get("death_link"))
@@ -136,10 +145,24 @@ class QCContext(CommonContext):
                         f"{','.join(check_letters(self.server_locations, set(self.missing_locations), self.slot_data, self.finished_game)) or '-'}"
                 if state != shown_state and await ask(state) == "ok":
                     shown_state = state
+                if "science_juice_required" in self.slot_data:
+                    final, have, need = self.goal()
+                    goal = f"ap goal {final.map} {have} {need} {self.slot_data['science_juice_total']}"
+                    if goal != shown_goal and await ask(goal):
+                        shown_goal = goal
                 if self.announced >= 0:
+                    juice = self.item_list()[:self.announced].count(JUICE)
                     for item in self.items_received[self.announced:]:
                         sender = "" if item.player == self.slot else f" from {self.player_names[item.player]}"
-                        self.messages.append(f"Got {self.item_names.lookup_in_game(item.item)}{sender}")
+                        name = self.item_names.lookup_in_game(item.item)
+                        self.messages.append(f"Got {name}{sender}")
+                        if name == JUICE and "science_juice_required" in self.slot_data:
+                            juice += 1
+                            final, _, need = self.goal()
+                            if juice <= need:
+                                self.messages[-1] += f" ({juice} of {need})"
+                            if juice == need:
+                                self.messages.append(f"The final level is open: {final.title}!")
                     self.announced = len(self.items_received)
                 while self.messages:
                     await ask(f'ap say "{self.game_text(self.messages.pop(0))}"')

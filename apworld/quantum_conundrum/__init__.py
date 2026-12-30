@@ -2,15 +2,16 @@ from BaseClasses import ItemClassification, Region
 from worlds.AutoWorld import WebWorld, World
 from worlds.LauncherComponents import Component, Type, components, launch as launch_component
 
+import logging
 from itertools import combinations
 
 from . import logic
 from .data import LEVELS
-from .items import (DIMENSIONS, FILLER, GAME, LEVEL_FINISH, VICTORY, QCItem, classification, item_name_to_id,
+from .items import (DIMENSIONS, FILLER, GAME, JUICE, VICTORY, QCItem, classification, item_name_to_id,
                     level_item, wing_item)
 from .locks import LOCK_BY_KEY, LOCKS
 from .locations import KINDS, QCLocation, location_name, location_name_to_id
-from .options import LevelLocks, QCOptions
+from .options import FinalLevel, LevelLocks, QCOptions
 
 FINAL_MAP = "try_wingD_02"
 
@@ -44,7 +45,9 @@ class QCWorld(World):
     def generate_early(self) -> None:
         packs = {0} | ({1} if self.options.desmond_debacle else set()) | ({2} if self.options.ike_aramba else set())
         self.levels = [level for level in LEVELS if level.dlc in packs]
-        self.final = next(level for level in self.levels if level.map == FINAL_MAP)
+        self.final = self.random.choice(self.levels) if self.options.final_level == FinalLevel.option_random_level else \
+            next(level for level in self.levels if level.map == FINAL_MAP)
+        self.juice = self.juice_needed = 0  # known when the items are made
         self.locked = {lock.key for lock in LOCKS if getattr(self.options, lock.option)}
         levels, needs = self.choose_start()
         self.start_items = [self.item_for(name) for name in needs]
@@ -57,8 +60,8 @@ class QCWorld(World):
             self.multiworld.push_precollected(self.create_item(name))
 
     def key_for(self, level) -> str | None:
-        """The item that opens this level, or None when levels aren't locked."""
-        if self.options.level_locks == LevelLocks.option_none:
+        """The item that opens this level, or None when levels aren't locked. The final level opens with Science Juice instead."""
+        if self.options.level_locks == LevelLocks.option_none or level is self.final:
             return None
         return level_item(level) if self.options.level_locks == LevelLocks.option_levels else wing_item(level.wing)
 
@@ -114,13 +117,10 @@ class QCWorld(World):
             self.multiworld.regions.append(region)
             key, finish = self.key_for(level), self.rule_for(level, "finish")
             if level is self.final:
-                count = min(self.options.levels_to_finish.value, len(self.levels) - 1)
-                menu.connect(region, rule=lambda state, k=key, n=count:
-                             (k is None or state.has(k, self.player)) and state.has(LEVEL_FINISH, self.player, n))
+                menu.connect(region, rule=lambda state: state.has(JUICE, self.player, self.juice_needed))
                 self.add_event(region, "Final level finished", VICTORY, finish)
                 continue
             menu.connect(region, rule=lambda state, k=key: k is None or state.has(k, self.player))
-            self.add_event(region, f"{level.title} (event)", LEVEL_FINISH, finish)
             for kind, (_, _, option) in KINDS.items():
                 if (option is None or getattr(self.options, option)) and (kind != "collectible" or level.collectible):
                     name = location_name(level, kind)
@@ -146,12 +146,20 @@ class QCWorld(World):
         names += [LOCK_BY_KEY[key].item for key in sorted(self.locked)]
         pool = [name for name in dict.fromkeys(names) if name not in self.start_items]
         free = len(self.multiworld.get_unfilled_locations(self.player)) - len(pool)
-        pool += [self.get_filler_item_name() for _ in range(free)]
+        self.juice = min(self.options.science_juice_available.value, free)
+        self.juice_needed = -(-self.juice * self.options.science_juice_percentage.value // 100)
+        if self.juice < self.options.science_juice_available.value:
+            logging.info(f"Quantum Conundrum ({self.player_name}): there is room for {self.juice} {JUICE}, the final level needs {self.juice_needed}.")
+        pool += [JUICE] * self.juice + [self.get_filler_item_name() for _ in range(free - self.juice)]
         self.multiworld.itempool += [self.create_item(name) for name in pool]
 
+    def write_spoiler_header(self, spoiler_handle) -> None:
+        spoiler_handle.write(f"Goal:                            {self.final.title}, opens with {self.juice_needed} of {self.juice} {JUICE}\n")
+
     def fill_slot_data(self) -> dict:
-        data = self.options.as_dict("desmond_debacle", "ike_aramba", "level_locks", "logic", "levels_to_finish",
+        data = self.options.as_dict("desmond_debacle", "ike_aramba", "level_locks", "logic",
                                     *(lock.option for lock in LOCKS), "goal_time_checks", "goal_shift_checks", "death_link")
         data["final_level"] = self.final.map
+        data["science_juice_required"], data["science_juice_total"] = self.juice_needed, self.juice
         data["glitched_exclude"] = sorted(self.options.glitched_exclude.value)
         return data

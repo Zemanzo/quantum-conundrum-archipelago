@@ -29,6 +29,15 @@ The four `glitched` columns are used on top of that with `logic: glitched`.
 - `glitched_exclude`: levels that keep normal logic when `logic: glitched` is on, by name or number: `glitched_exclude: [Hang Time, 28]`.
   By default that is Kalodiophobia, where the glitched way is very hard. Your own list replaces that, and `[]` uses glitched logic everywhere.
 
+## The goal
+You win by beating the final level. It opens when you have found enough Science Juice, and it has no checks of its own.
+- `final_level`: `minor_setback` (Only A Minor Setback Pt.II) or `random_level` (any level in your seed).
+- `science_juice_available`: how much there is to find, 20 by default. It takes the place of filler, so you get less when your other options leave less room.
+- `science_juice_percentage`: how much of that opens the final level, 60 by default and rounded up. That makes 12 of 20.
+
+The level select has a gold frame around the final level and shows how much Science Juice you have and need. The pause menu and `/levels` in the client show it too.
+`levels_to_finish` is gone. Seeds that were made with it still work.
+
 ## DeathLink
 `death_link: true` (off by default) kills you when someone else with DeathLink dies, and the other way around. A death that comes in while the game is paused or loading
 waits until you can play again, and in the main menu nothing happens. Type `/deathlink` in the client to turn it on or off while you play.

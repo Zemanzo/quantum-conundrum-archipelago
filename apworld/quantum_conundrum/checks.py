@@ -4,7 +4,7 @@ from .locks import LOCK_BY_KEY, locked_keys
 from .logic import possible
 
 BASE = 200010000
-FINAL_MAP = "try_wingD_02"
+JUICE = "Science Juice"  # as in items.py
 DIMENSIONS = {"Fluffy Dimension": "Fluffy", "Heavy Dimension": "Heavy", "Slow Motion Dimension": "SlowMo",
               "Reverse Gravity Dimension": "ReverseGrav"}
 
@@ -26,8 +26,13 @@ def wanted_state(items: list, slot_data: dict, finished: int) -> tuple:
     maps = []
     for level in levels:
         key = {0: f"Level: {level.title}", 1: f"Wing: {WINGS[level.wing]}"}.get(slot_data["level_locks"])  # 2: no locks on levels
-        if (key is None or key in have) and (level.map != slot_data["final_level"] or
-                            finished >= min(slot_data["levels_to_finish"], len(levels) - 1)):
+        if level.map != slot_data["final_level"]:
+            is_open = key is None or key in have
+        elif "science_juice_required" in slot_data:
+            is_open = items.count(JUICE) >= slot_data["science_juice_required"]
+        else:  # seeds from before Science Juice
+            is_open = (key is None or key in have) and finished >= min(slot_data["levels_to_finish"], len(levels) - 1)
+        if is_open:
             maps.append(level.map)
     return [d for name, d in DIMENSIONS.items() if name in have], sorted(k for k in locked_keys(slot_data) if LOCK_BY_KEY[k].item not in have), maps
 

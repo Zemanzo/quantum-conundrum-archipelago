@@ -136,12 +136,34 @@ class GlitchedExclude(OptionSet):
         return cls.from_any(text)
 
 
-class LevelsToFinish(Range):
-    """How many other levels must be finished before the final level counts as reachable."""
-    display_name = "Levels Needed for the Final Level"
-    range_start = 0
-    range_end = 50
-    default = 25
+class FinalLevel(Choice):
+    """The level you have to beat to reach your goal. It opens when you have enough Science Juice, and it has no checks of its own.
+    Minor Setback: Only A Minor Setback Pt. II, the last level of the game.
+    Random Level: any level that is in your seed. You can see which one it is in the level select."""
+    display_name = "Final Level"
+    option_minor_setback = 0
+    option_random_level = 1
+    default = 0
+
+    @classmethod
+    def from_text(cls, text: str):
+        return cls(cls.option_random_level) if text.strip().lower() == "random" else super().from_text(text)
+
+
+class ScienceJuiceAvailable(Range):
+    """How much Science Juice there is to find. It takes the place of filler items, so when your other options leave less room you get less."""
+    display_name = "Science Juice Available"
+    range_start = 1
+    range_end = 60
+    default = 20
+
+
+class ScienceJuicePercentage(Range):
+    """How much of the Science Juice in your seed you need to open the final level, in percent, rounded up."""
+    display_name = "Science Juice Percentage"
+    range_start = 1
+    range_end = 100
+    default = 60
 
 
 class GoalTimeChecks(Toggle):
@@ -181,7 +203,9 @@ class QCOptions(PerGameCommonOptions):
     lock_dodecahedrons: LockDodecahedrons
     logic: Logic
     glitched_exclude: GlitchedExclude
-    levels_to_finish: LevelsToFinish
+    final_level: FinalLevel
+    science_juice_available: ScienceJuiceAvailable
+    science_juice_percentage: ScienceJuicePercentage
     goal_time_checks: GoalTimeChecks
     goal_shift_checks: GoalShiftChecks
     death_link: QCDeathLink
