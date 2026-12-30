@@ -133,6 +133,8 @@ static bool Around(u32 fn){ static std::map<u32,bool> known; auto i=known.find(f
 static bool LockBefore(u32 o,u32 fn){ if(held.empty()||!Around(fn))return false; bool any=false; for(auto& k:held)if(k.second.obj==o&&Same(k.second)){ Set(k.first,k.second.mask,k.second.wanted); any=true; } return any; }
 static void LockAfter(u32 o){ for(auto& k:held)if(k.second.obj==o&&Same(k.second)){ k.second.wanted=Get(k.first,k.second.mask); Set(k.first,k.second.mask,k.second.locked); } }
 // Something new in the level: have a look at it right away, so locked furniture isn't seen for a moment first.
+// Touching a fan knocks the player back and hurts, in every dimension but Slow Motion, even when the blades don't move. A locked fan does nothing.
+static bool FanBlocked(u32 fn,u32 parms){ if(!locks.count("fans"))return false; static std::unordered_map<u32,bool> known; auto i=known.find(fn); if(i==known.end())i=known.emplace(fn,Name(fn)=="Bump"&&Path(fn).find("TryPawn.Bump")!=std::string::npos).first; if(!i->second||!parms)return false; u32 o=Rd<u32>(parms); return o&&IsA(o,"TryFan"); }
 static void Born(u32 o,u32 fn){ static std::unordered_map<u32,bool> known; if(!locks.count("furniture")&&!locks.count("safes"))return; auto i=known.find(fn); if(i==known.end())i=known.emplace(fn,Name(fn)=="PostBeginPlay").first; if(i->second&&fresh.size()<500&&IsA(o,"TryKActor"))fresh.push_back(o); }
 // ---- subtitles that never end ----
 // A line disappears when its sound ends. When a level is left in the middle of a line, that end never comes, and the line keeps coming back.
