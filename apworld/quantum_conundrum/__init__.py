@@ -79,7 +79,8 @@ class QCWorld(World):
             extra = sum(bool(level.collectible) and any(way <= needs for way in self.ways(level, "collectible")) for _, level in group)
             found.append((max(len(needs), 2) - extra / 2, needs, [level for _, level in group]))
         best = min(cost for cost, _, _ in found)
-        _, needs, levels = self.random.choice([f for f in found if f[0] <= best + 1])
+        reach = 3 if len(self.locked) >= 8 else 1  # wider makes the openings differ more, but with few locks it would give nearly everything away
+        _, needs, levels = self.random.choice([f for f in found if f[0] <= best + reach])
         return levels, sorted(needs)
 
     def choose_next(self, levels: list, needs: list) -> tuple:
