@@ -26,8 +26,8 @@ try_wingB_06|Cat's In The Cradle|finish|Fluffy safes scales dollis buttons||
 try_wingB_07|Is It Safe To Ride?|finish|safes scales ids dollis buttons||TCOLL_Nine
 try_wingB_07|Is It Safe To Ride?|collectible|safes scales ids dollis buttons||TCOLL_Nine
 try_wingB_08|Time Weighs Heavy Upon Us All|finish|Heavy SlowMo furniture light scales buttons||
-try_wingB_09|The Odds Are Stacked Against You|finish|safes ids dollis levers||TCOLL_Ten
-try_wingB_09|The Odds Are Stacked Against You|collectible|SlowMo safes ids dollis levers||TCOLL_Ten
+try_wingB_09|The Odds Are Stacked Against You|finish|safes ids levers||TCOLL_Ten
+try_wingB_09|The Odds Are Stacked Against You|collectible|SlowMo safes ids levers||TCOLL_Ten
 try_wingB_10|Robot Block Party|finish|Heavy SlowMo furniture light beams dollis levers||
 try_wingB_11|A Boost Of Confidence|finish|Fluffy safes scales dollis buttons||TCOLL_Eleven
 try_wingB_11|A Boost Of Confidence|collectible|Fluffy safes scales dollis buttons||TCOLL_Eleven
