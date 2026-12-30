@@ -27,7 +27,7 @@ The four `glitched` columns are used on top of that with `logic: glitched`.
 ## Options for the levels
 - `level_locks`: `levels` (one item per level), `wings` (one item per wing) or `none` (every level is open from the start, except the final one).
 - `glitched_exclude`: levels that keep normal logic when `logic: glitched` is on, by name or number: `glitched_exclude: [Hang Time, 28]`.
-  By default Kalodiophobia and Do The Robot, where the glitched way is very hard. Your own list replaces that, and `[]` uses glitched logic everywhere.
+  By default that is Kalodiophobia, where the glitched way is very hard. Your own list replaces that, and `[]` uses glitched logic everywhere.
 
 ## DeathLink
 `death_link: true` (off by default) kills you when someone else with DeathLink dies, and the other way around. A death that comes in while the game is paused or loading

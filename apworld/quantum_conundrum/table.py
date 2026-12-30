@@ -69,16 +69,16 @@ NORMAL = {
 COLLECTIBLE = {
     'try_wingA_03': (('Fluffy', 'buttons', 'dollis', 'fans', 'glass', 'ids', 'safes', 'scales'),),
     'try_wingA_11': (('Fluffy', 'buttons', 'dollis', 'fans', 'glass', 'ids', 'safes', 'scales'),),
-    'try_wingA_04': (('Fluffy', 'Heavy', 'buttons', 'dollis', 'ids', 'light', 'safes'),),
+    'try_wingA_04': (('Heavy', 'buttons', 'dollis', 'light', 'safes'),),
     'try_wingA_06': (('Fluffy', 'Heavy', 'beams', 'birds', 'buttons', 'dollis', 'fans', 'furniture', 'ids', 'light', 'safes', 'scales'),),
     'try_wingA_07': (('Fluffy', 'Heavy', 'buttons', 'glass', 'ids', 'light', 'pads', 'safes'),),
     'try_wingA_08': (('Fluffy', 'Heavy', 'buttons', 'dollis', 'pads', 'safes', 'scales'),),
-    'try_wingA_09': (('Fluffy', 'Heavy', 'buttons', 'dollis', 'pads', 'safes', 'vats'),),
+    'try_wingA_09': (('Fluffy', 'Heavy', 'buttons', 'dollis', 'pads', 'safes'),),
     'try_wingA_14': (('Fluffy', 'Heavy', 'buttons', 'dollis', 'furniture', 'glass', 'safes'),),
     'try_wingB_02': (('SlowMo', 'birds', 'buttons', 'dollis', 'fans', 'furniture', 'safes'),),
     'try_wingB_05': ((),),
     'try_wingB_07': (('Fluffy', 'SlowMo', 'buttons', 'dollis', 'fans', 'furniture', 'ids', 'light', 'safes', 'scales'),),
-    'try_wingB_09': (('Heavy', 'SlowMo', 'fans', 'ids', 'levers', 'safes'),),
+    'try_wingB_09': (('Heavy', 'SlowMo', 'fans', 'ids', 'safes'),),
     'try_wingB_11': (('Fluffy', 'Heavy', 'buttons', 'dollis', 'pads', 'safes'),),
     'try_wingB_13': (('Fluffy', 'Heavy', 'SlowMo', 'buttons', 'dollis', 'furniture', 'ids', 'levers', 'pads', 'safes', 'scales'),),
     'try_wingB_15': (('Fluffy', 'SlowMo', 'buttons', 'dollis', 'safes'),),
@@ -88,15 +88,15 @@ COLLECTIBLE = {
     'try_wingC_06': (('Heavy', 'ReverseGrav', 'glass', 'light'),),
     'try_wingC_09': (('Fluffy', 'ReverseGrav', 'buttons', 'dollis', 'scales', 'vats'),),
     'try_wingC_11': (('Fluffy', 'ReverseGrav', 'SlowMo', 'buttons', 'dollis', 'safes', 'scales'),),
-    'try_wingC_15': (('Fluffy', 'SlowMo', 'buttons', 'ids'),),
+    'try_wingC_15': (('Fluffy', 'SlowMo', 'buttons', 'ids', 'safes'),),
     'try_wingD_01': (('Fluffy', 'Heavy', 'ReverseGrav', 'SlowMo', 'buttons', 'dollis', 'ids', 'levers', 'pads', 'safes', 'scales'),),
 }
 
 GLITCHED = {
-    'try_wingA_10': {'finish': (('Fluffy', 'dollis', 'glass', 'ids', 'safes', 'scales'), ('Fluffy', 'dollis', 'furniture', 'glass', 'ids'))},
+    'try_wingA_10': {'finish': (('Fluffy', 'buttons', 'dollis', 'glass', 'ids', 'safes', 'scales'), ('Fluffy', 'dollis', 'furniture', 'glass', 'ids', 'safes'))},
     'try_wingA_11': {'finish': (('Fluffy', 'buttons', 'dollis', 'glass', 'ids', 'levers', 'safes', 'scales'),), 'collectible': (('Fluffy', 'buttons', 'dollis', 'glass', 'ids', 'safes', 'scales'),)},
     'try_wingA_12': {'finish': (('levers',),)},
-    'try_wingA_04': {'collectible': (('Heavy', 'buttons', 'dollis', 'ids', 'levers', 'light', 'safes'),)},
+    'try_wingA_04': {'collectible': (('Heavy', 'buttons', 'dollis', 'levers', 'safes'),)},
     'try_wingA_05': {'finish': (('Fluffy', 'beams', 'buttons', 'dollis', 'ids', 'levers', 'light', 'safes'),)},
     'try_wingA_06': {'finish': (('Fluffy', 'beams', 'birds', 'buttons', 'dollis', 'levers', 'safes'),), 'collectible': (('Fluffy', 'beams', 'birds', 'buttons', 'dollis', 'safes'),)},
     'try_wingA_07': {'finish': (('Heavy', 'buttons', 'glass', 'ids', 'levers', 'light', 'pads', 'scales'),), 'collectible': (('Heavy', 'buttons', 'glass', 'ids', 'light', 'pads'),)},
@@ -105,7 +105,6 @@ GLITCHED = {
     'try_wingA_13': {'finish': (('Fluffy', 'furniture', 'levers'),)},
     'try_wingA_14': {'finish': (('Fluffy', 'Heavy', 'furniture', 'glass'),), 'collectible': (('Fluffy', 'buttons', 'furniture', 'glass'),)},
     'try_wingB_01': {'finish': (('SlowMo', 'birds', 'buttons', 'dollis', 'furniture', 'light', 'safes', 'scales'),)},
-    'try_wingB_03': {'finish': (('Heavy', 'buttons', 'dollis', 'light', 'safes', 'scales'),)},
     'try_wingB_04': {'finish': (('levers',),)},
     'try_wingB_05': {'finish': (('Fluffy', 'buttons', 'dollis', 'levers', 'safes'),)},
     'try_wingB_06': {'finish': (('Fluffy', 'buttons', 'dollis', 'safes', 'scales'),)},
@@ -138,4 +137,4 @@ GLITCHED = {
 }
 
 # Levels with the note "glitched is very hard": these keep normal logic unless the YAML says otherwise.
-HARD = ('Kalodiophobia', 'Do The Robot')
+HARD = ('Kalodiophobia',)

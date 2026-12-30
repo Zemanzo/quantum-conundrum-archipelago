@@ -1,9 +1,9 @@
-try_wingA_10|Huckin' Stuff|finish|Fluffy safes scales glass ids dollis|||glitched
-try_wingA_10|Huckin' Stuff|finish|Fluffy furniture glass ids dollis|||glitched
+try_wingA_10|Huckin' Stuff|finish|Fluffy safes scales glass ids dollis buttons|||glitched
+try_wingA_10|Huckin' Stuff|finish|Fluffy safes furniture glass ids dollis|||glitched
 try_wingA_11|A Fluffy Journey Of Discovery|finish|Fluffy safes scales glass ids dollis buttons levers||TCOLL_TwentyOne|glitched
 try_wingA_11|A Fluffy Journey Of Discovery|collectible|Fluffy safes scales glass ids dollis buttons||TCOLL_TwentyOne|glitched
 try_wingA_12|Kalodiophobia|finish|levers|hard||glitched
-try_wingA_04|Stairway To Fluffy|collectible|Heavy safes light ids dollis buttons levers||TCOLL_Two|glitched
+try_wingA_04|Stairway To Fluffy|collectible|Heavy safes dollis buttons levers||TCOLL_Two|glitched
 try_wingA_05|Needle In A Haystack|finish|Fluffy safes light beams ids dollis buttons levers|||glitched
 try_wingA_06|Is This The Real Life, Is This Just Fan-tasy?|finish|Fluffy safes birds beams dollis buttons levers||TCOLL_Three|glitched
 try_wingA_06|Is This The Real Life, Is This Just Fan-tasy?|collectible|Fluffy safes birds beams dollis buttons||TCOLL_Three|glitched
@@ -19,7 +19,6 @@ try_wingA_13|A Minor In-Conveyance|finish|Fluffy furniture levers|||glitched
 try_wingA_14|End of the Beginning|finish|Fluffy Heavy furniture glass||TCOLL_Six|glitched
 try_wingA_14|End of the Beginning|collectible|Fluffy furniture glass buttons||TCOLL_Six|glitched
 try_wingB_01|Our Safes Will Blot Out The Sun|finish|SlowMo safes furniture light birds scales dollis buttons|||glitched
-try_wingB_03|Do The Robot|finish|Heavy safes light scales dollis buttons|hard||glitched
 try_wingB_04|Hang Time|finish|levers|||glitched
 try_wingB_05|It's Slow Throwing From Here On Out|finish|Fluffy safes dollis buttons levers||TCOLL_Eight|glitched
 try_wingB_06|Cat's In The Cradle|finish|Fluffy safes scales dollis buttons|||glitched
@@ -63,16 +62,16 @@ try_wingD_02|Only A Minor Setback Pt.II|finish|Fluffy safes ids dollis|||glitche
 try_wingD_02|Only A Minor Setback Pt.II|finish|Fluffy furniture ids dollis|||glitched
 try_wingA_03|Air Raising Scheme|collectible|Fluffy safes scales glass fans ids dollis buttons||TCOLL_One|normal
 try_wingA_11|A Fluffy Journey Of Discovery|collectible|Fluffy safes scales glass fans ids dollis buttons||TCOLL_TwentyOne|normal
-try_wingA_04|Stairway To Fluffy|collectible|Fluffy Heavy safes light ids dollis buttons||TCOLL_Two|normal
+try_wingA_04|Stairway To Fluffy|collectible|Heavy safes light dollis buttons||TCOLL_Two|normal
 try_wingA_06|Is This The Real Life, Is This Just Fan-tasy?|collectible|Fluffy Heavy safes furniture light birds scales fans beams ids dollis buttons||TCOLL_Three|normal
 try_wingA_07|Springing To New Heights|collectible|Fluffy Heavy safes light glass pads ids buttons||TCOLL_Four|normal
 try_wingA_08|Mind The Gap|collectible|Fluffy Heavy safes scales pads dollis buttons||TCOLL_Five|normal
-try_wingA_09|Around The World|collectible|Fluffy Heavy safes pads dollis buttons vats||TCOLL_TwentyTwo|normal
+try_wingA_09|Around The World|collectible|Fluffy Heavy safes pads dollis buttons||TCOLL_TwentyTwo|normal
 try_wingA_14|End of the Beginning|collectible|Fluffy Heavy safes furniture glass dollis buttons||TCOLL_Six|normal
 try_wingB_02|Ticket To Ride|collectible|SlowMo safes furniture birds fans dollis buttons||TCOLL_Seven|normal
 try_wingB_05|It's Slow Throwing From Here On Out|collectible|-||TCOLL_Eight|normal
 try_wingB_07|Is It Safe To Ride?|collectible|Fluffy SlowMo safes furniture light scales fans ids dollis buttons||TCOLL_Nine|normal
-try_wingB_09|The Odds Are Stacked Against You|collectible|Heavy SlowMo safes fans ids levers||TCOLL_Ten|normal
+try_wingB_09|The Odds Are Stacked Against You|collectible|Heavy SlowMo safes fans ids||TCOLL_Ten|normal
 try_wingB_11|A Boost Of Confidence|collectible|Fluffy Heavy safes pads dollis buttons||TCOLL_Eleven|normal
 try_wingB_13|Catch And Release|collectible|Fluffy Heavy SlowMo safes furniture scales pads ids dollis buttons levers||TCOLL_Twelve|normal
 try_wingB_15|What Goes Around...|collectible|Fluffy SlowMo safes dollis buttons||TCOLL_TwentyThree|normal
@@ -82,5 +81,5 @@ try_wingC_04|Going Up?|collectible|Fluffy ReverseGrav safes ids||TCOLL_Fifteen|n
 try_wingC_06|A Course Of Matter|collectible|Heavy ReverseGrav light glass||TCOLL_Sixteen|normal
 try_wingC_09|Nothin' But Vat|collectible|Fluffy ReverseGrav scales dollis buttons vats||TCOLL_TwentyFour|normal
 try_wingC_11|Flipping Out|collectible|Fluffy SlowMo ReverseGrav safes scales dollis buttons||TCOLL_Seventeen|normal
-try_wingC_15|Choose Wisely|collectible|Fluffy SlowMo ids buttons||TCOLL_Eighteen|normal
+try_wingC_15|Choose Wisely|collectible|Fluffy SlowMo safes ids buttons||TCOLL_Eighteen|normal
 try_wingD_01|Only A Minor Setback|collectible|Fluffy Heavy SlowMo ReverseGrav safes scales pads ids dollis buttons levers||TCOLL_Nineteen|normal

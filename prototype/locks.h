@@ -25,6 +25,13 @@ static u32 ShipsCut(u32 o,int n){ if(n)return 0; std::string p=Path(o); auto is=
 // Cuts one wire (an entry of InputLinks or OutputLinks) of a step in the level's logic.
 static void HoldLink(u32 o,const char* cat,const char* list,int n){ Prop p,q; u32 a,at; if(!Resolve(o,list,p,a)||!Resolve(o,std::string(list)+"["+std::to_string(n)+"].bDisabled",q,at))return; HoldAt(o,cat,at,q.mask,1,a-o,Rd<TArr>(a).data,n); held[at].wanted=ShipsCut(o,n); }
 static u32 F32(float v){ return *(u32*)&v; }
+// Near the end of a fan's stream the level often has a wind field of its own that carries objects the last bit, or keeps them down. It belongs to the fan when it is in line with it.
+static bool InLevel(u32 o);
+static bool FanField(u32 o){ static std::map<u32,bool> known; static int lvl=-1; if(lvl!=LevelNo(PC())){ lvl=LevelNo(PC()); known.clear(); } auto i=known.find(o); if(i!=known.end())return i->second;
+  auto num=[](u32 x,const char* n){ Prop p; u32 a; return Resolve(x,n,p,a)?Rd<float>(a):0.f; }; float x=num(o,"Location.X"),y=num(o,"Location.Y"),ext=num(o,"RoughExtentX"); if(num(o,"RoughExtentY")>ext)ext=num(o,"RoughExtentY"); bool hit=false;
+  for(u32 f:Live("TryFan")){ if(!InLevel(f)||Path(f).substr(0,12)!=Path(o).substr(0,12))continue; Prop p; u32 a; if(!Resolve(f,"Rotation.Pitch",p,a)||(((Rd<int>(a)+8192)>>14)&3))continue; if(!Resolve(f,"Rotation.Yaw",p,a))continue; double w=Rd<int>(a)*3.14159265/32768,dx=x-num(f,"Location.X"),dy=y-num(f,"Location.Y"),along=dx*cos(w)+dy*sin(w),side=fabs(dy*cos(w)-dx*sin(w));
+    if(side<600&&along>0&&along-ext<num(f,"Range")+300)hit=true; }
+  if(!Live("TryFan").empty())known[o]=hit; return hit; }
 static std::string LowMesh(u32 o){ std::string m=MeshOf(o); for(auto& c:m)c=(char)tolower(c); return m; }
 // What a carried object counts as, or nothing.
 static const char* CarryCat(u32 o){ if(IsA(o,"TryBird"))return "birds"; if(IsA(o,"TryKey")||IsA(o,"TryBouncePad")||IsA(o,"TryFan")||IsA(o,"TryConveyorBelt"))return 0; std::string m=LowMesh(o); auto has=[&](const char* s){ return m.find(s)!=std::string::npos; };
@@ -78,7 +85,8 @@ static void Scan(){ auto L=[&](const char* c){ return locks.count(c)>0; };
   // What a DOLLI makes comes from a script step that puts it at the DOLLI's mouth, not from the DOLLI: close the way into that step.
   if(L("dollis")) for(u32 o:Live("SeqAct_ActorFactory"))if(InLevel(o)&&MadeByDolli(o))HoldLink(o,"dollis","InputLinks",0);
   if(L("glass")) for(u32 o:Live("TryFracturedMeshActor"))if(InLevel(o))Hold(o,"glass","ImpactShatterThreshold",F32(1e9f));
-  if(L("fans")) for(u32 o:Live("TryFan"))if(InLevel(o))Hold(o,"fans","bOn",0);
+  if(L("fans")) for(u32 o:Live("TryFan"))if(InLevel(o)){ Hold(o,"fans","bOn",0); Prop p; u32 a,w; if(Resolve(o,"ForceFieldActor",p,a)&&(w=Rd<u32>(a))&&Exists(w))Hold(w,"fans","bForceActive",0); } // a fan far away doesn't run its own code, so its wind would go on
+  if(L("fans")) for(u32 o:Live("NxForceFieldGeneric"))if(InLevel(o)&&FanField(o))Hold(o,"fans","bForceActive",0);
   if(L("pads")) for(u32 o:Live("TryBouncePad"))if(InLevel(o))Hold(o,"pads","SpringStiffness_Heavy",F32(100000.f)); // too stiff to be pressed down in Heavy, so nothing is launched
   // Vats for the glowing dodecahedron: a trigger volume next to the vat's electrodes notices what falls in. Cut the wires behind it.
   if(L("vats")){ static int world=-1; Prop p; u32 a; if(world!=LevelNo(PC())){ world=LevelNo(PC()); vats.clear(); }
@@ -111,7 +119,7 @@ static void ObjectLocks2(u32 c){ static DWORD last; static std::set<std::string>
   for(auto i=held.begin();i!=held.end();){ u32 at=i->first; Held& h=i->second; if(!Same(h)){ if(h.list&&Exists(h.obj)){ freed++; if(Get(at,h.mask)!=h.locked)saved++; } i=held.erase(i); continue; }
     if(!locks.count(h.cat)){ Released(at,h); i=held.erase(i); continue; }
     u32 v=Get(at,h.mask); if(v!=h.locked){ h.wanted=v; Set(at,h.mask,h.locked); } ++i; }
-  static bool first=true; if(first){ first=false; Track({"TryKActor","TryWeighingActor","TryButton","TryDimensionReceptacle","TryDolli","TryFracturedMeshActor","TryFan","TryBouncePad","TryShiftInterpActor","SeqEvent_Touch","TryBeamDevice","TryBird","TrySeqEvent_BirdActions","SeqAct_ActorFactory","AirSeqAct_Interp"}); }
+  static bool first=true; if(first){ first=false; Track({"TryKActor","TryWeighingActor","TryButton","TryDimensionReceptacle","TryDolli","TryFracturedMeshActor","TryFan","TryBouncePad","TryShiftInterpActor","SeqEvent_Touch","TryBeamDevice","TryBird","TrySeqEvent_BirdActions","SeqAct_ActorFactory","AirSeqAct_Interp","NxForceFieldGeneric"}); }
   static int round=-1,lvl=-1; if(LevelNo(c)!=lvl){ lvl=LevelNo(c); inLevel.clear(); } int now=Sweep(); Furniture(c);
   // Something got unlocked: go through everything once more, for copies made since the last look that still have the cut in them.
   bool less=false; for(auto& x:was)if(!locks.count(x))less=true; if(less){ std::set<std::string> now_=locks; locks.insert(was.begin(),was.end()); SweepAll(); Scan(); locks=now_; was=locks; for(auto i=held.begin();i!=held.end();){ Held& h=i->second; if(locks.count(h.cat)){ ++i; continue; } if(Same(h))Released(i->first,h); i=held.erase(i); } }
