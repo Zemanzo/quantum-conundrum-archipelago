@@ -69,7 +69,7 @@ NORMAL = {
 COLLECTIBLE = {
     'try_wingA_03': (('Fluffy', 'buttons', 'dollis', 'fans', 'glass', 'ids', 'safes', 'scales'),),
     'try_wingA_11': (('Fluffy', 'buttons', 'dollis', 'fans', 'glass', 'ids', 'safes', 'scales'),),
-    'try_wingA_04': (('Heavy', 'buttons', 'dollis', 'light', 'safes'),),
+    'try_wingA_04': (('Heavy', 'buttons', 'dollis', 'safes'),),
     'try_wingA_06': (('Fluffy', 'Heavy', 'beams', 'birds', 'buttons', 'dollis', 'fans', 'furniture', 'ids', 'light', 'safes', 'scales'),),
     'try_wingA_07': (('Fluffy', 'Heavy', 'buttons', 'glass', 'ids', 'light', 'pads', 'safes'),),
     'try_wingA_08': (('Fluffy', 'Heavy', 'buttons', 'dollis', 'pads', 'safes', 'scales'),),
@@ -88,15 +88,14 @@ COLLECTIBLE = {
     'try_wingC_06': (('Heavy', 'ReverseGrav', 'glass', 'light'),),
     'try_wingC_09': (('Fluffy', 'ReverseGrav', 'buttons', 'dollis', 'scales', 'vats'),),
     'try_wingC_11': (('Fluffy', 'ReverseGrav', 'SlowMo', 'buttons', 'dollis', 'safes', 'scales'),),
-    'try_wingC_15': (('Fluffy', 'SlowMo', 'buttons', 'ids', 'safes'),),
+    'try_wingC_15': (('Fluffy', 'SlowMo', 'buttons', 'glass', 'ids', 'safes'),),
     'try_wingD_01': (('Fluffy', 'Heavy', 'ReverseGrav', 'SlowMo', 'buttons', 'dollis', 'ids', 'levers', 'pads', 'safes', 'scales'),),
 }
 
 GLITCHED = {
-    'try_wingA_10': {'finish': (('Fluffy', 'buttons', 'dollis', 'glass', 'ids', 'safes', 'scales'), ('Fluffy', 'dollis', 'furniture', 'glass', 'ids', 'safes'))},
+    'try_wingA_10': {'finish': (('Fluffy', 'dollis', 'glass', 'ids', 'safes', 'scales'), ('Fluffy', 'dollis', 'furniture', 'glass', 'ids', 'safes'))},
     'try_wingA_11': {'finish': (('Fluffy', 'buttons', 'dollis', 'glass', 'ids', 'levers', 'safes', 'scales'),), 'collectible': (('Fluffy', 'buttons', 'dollis', 'glass', 'ids', 'safes', 'scales'),)},
     'try_wingA_12': {'finish': (('levers',),)},
-    'try_wingA_04': {'collectible': (('Heavy', 'buttons', 'dollis', 'levers', 'safes'),)},
     'try_wingA_05': {'finish': (('Fluffy', 'beams', 'buttons', 'dollis', 'ids', 'levers', 'light', 'safes'),)},
     'try_wingA_06': {'finish': (('Fluffy', 'beams', 'birds', 'buttons', 'dollis', 'levers', 'safes'),), 'collectible': (('Fluffy', 'beams', 'birds', 'buttons', 'dollis', 'safes'),)},
     'try_wingA_07': {'finish': (('Heavy', 'buttons', 'glass', 'ids', 'levers', 'light', 'pads', 'scales'),), 'collectible': (('Heavy', 'buttons', 'glass', 'ids', 'light', 'pads'),)},

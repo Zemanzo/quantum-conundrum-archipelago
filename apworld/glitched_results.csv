@@ -84,7 +84,6 @@
 "Flipping Out","try_wingC_11","normal","collectible","fluffy + slow + reverse + safes + weighted + dollis + buttons","works","","2026-12-30"
 "Choose Wisely","try_wingC_15","normal","collectible","fluffy + slow + safes + ids + buttons","fails","needs glass","2026-12-30"
 "Only A Minor Setback","try_wingD_01","normal","collectible","fluffy + heavy + slow + reverse + safes + weighted + pads + ids + dollis + buttons + levers","works","","2026-12-30"
-"Huckin' Stuff","try_wingA_10","glitched","finish","fluffy + safes + weighted + glass + ids + dollis","fails","need buttons","2026-12-30"
 "Huckin' Stuff","try_wingA_10","glitched","finish","fluffy + furniture + glass + ids + dollis","fails","need safes","2026-12-30"
 "Stairway To Fluffy","try_wingA_04","glitched","collectible","heavy + safes + light + ids + dollis + buttons + levers","works","do not need ids or light","2026-12-30"
 "Do The Robot","try_wingB_03","glitched","finish","heavy + safes + light + weighted + dollis + buttons","skipped","I think we should get rid of this one, just have it use normal logic.","2026-12-30"
