@@ -77,17 +77,28 @@ def cell(row: dict, col: str) -> str:
 
 
 def write_tests(normal: dict, collectible: dict, glitched: dict, hard: list) -> None:
-    """The list for glitched-test.bat: every glitched way that asks for something else than the normal logic, one line each."""
+    """The list for glitched-test.bat, one line each: every glitched way that asks for something else than the normal logic,
+    and then what the collectibles of the base game need in normal logic."""
     order, lines = list(WORDS.values()), []
+
+    def add(level, kind: str, way: tuple, which: str) -> None:
+        lines.append("|".join([level.map, level.title, kind, " ".join(sorted(way, key=order.index)) or "-",
+                               "hard" if which == "glitched" and level.title in hard else "", level.collectible or "", which]))
+
     for level in LEVELS:
         for kind in ("finish", "collectible"):
             usual = (collectible.get(level.map) if kind == "collectible" else None) or normal[level.map]
             for way in glitched.get(level.map, {}).get(kind, ()):
                 if way not in usual:
-                    lines.append("|".join([level.map, level.title, kind, " ".join(sorted(way, key=order.index)) or "-", "hard" if level.title in hard else "", level.collectible or ""]))
+                    add(level, kind, way, "glitched")
+    count = len(lines)
+    for level in LEVELS:
+        if level.collectible and not level.dlc:
+            for way in collectible.get(level.map) or normal[level.map]:
+                add(level, "collectible", way, "normal")
     with open(os.path.join(ROOT, "..", "prototype", "glitched-tests.txt"), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
-    print(f"{len(lines)} glitched ways to test")
+    print(f"to test: {count} glitched ways, {len(lines) - count} normal ways to a collectible")
 
 
 def write() -> None:
