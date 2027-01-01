@@ -13,6 +13,8 @@
 !prototype/ap.h
 !prototype/bridge.cpp
 !prototype/ending.h
+!prototype/deaths.h
+!prototype/death-lines.txt
 !prototype/levels.h
 !prototype/locks.h
 !prototype/main.cpp

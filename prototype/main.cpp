@@ -8,6 +8,8 @@
 #pragma comment(lib,"ws2_32.lib")
 #pragma comment(lib,"user32.lib")
 static HMODULE self; static wchar_t dir[MAX_PATH]; static CRITICAL_SECTION logCs;
+std::wstring ModFile(const wchar_t* name){ return std::wstring(dir)+L"\\"+name; }
+std::string ModResource(const wchar_t* name){ HRSRC r=FindResourceW(self,name,(LPCWSTR)RT_RCDATA); HGLOBAL g=r?LoadResource(self,r):0; const char* p=g?(const char*)LockResource(g):0; return p?std::string(p,SizeofResource(self,r)):std::string(); }
 void Log(const char* f,...){ EnterCriticalSection(&logCs); wchar_t p[MAX_PATH]; swprintf(p,MAX_PATH,L"%s\\qcap.log",dir); FILE* h=_wfopen(p,L"a"); if(h){ SYSTEMTIME t;GetLocalTime(&t); fprintf(h,"%02d:%02d:%02d.%03d ",t.wHour,t.wMinute,t.wSecond,t.wMilliseconds); va_list a;va_start(a,f);vfprintf(h,f,a);va_end(a); fputc('\n',h); fclose(h);} LeaveCriticalSection(&logCs); }
 static __declspec(thread) int probing; // set during a guarded read: a fault there is expected and not worth logging
 bool SafeRead(const void* p,void* o,size_t n){ probing++; __try{ memcpy(o,p,n); probing--; return true; }__except(1){ probing--; return false; } }

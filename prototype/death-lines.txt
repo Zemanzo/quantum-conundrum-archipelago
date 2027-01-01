@@ -1,0 +1,13 @@
+# Extra "Thing # ... you will never experience" lines for the death screen.
+#
+# One line each. Start with a number and a colon to choose the number, or leave them out to get a random number that the game doesn't use:
+#   42: Your text here.
+#   Your text here.
+# About 55 characters fit on one line of the screen, and about 150 in total. Lines that start with # are ignored.
+#
+# This list is built into the mod. To try out changes without building it, put a copy of this file next to the mod, in Binaries\Win32 of the game.
+# That copy is then used instead, and it is read again every time you die.
+
+# How often one of these shows up instead of one of the game's own lines, in percent.
+chance: 10
+

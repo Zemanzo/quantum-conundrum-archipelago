@@ -16,7 +16,7 @@ static Fn3 orig[4]; static int peSlot=-1; static DWORD gameThread; static CRITIC
 struct Cmd{ std::string in,out; HANDLE done; }; static std::deque<Cmd*> q; static std::deque<std::string> events;
 static void Event(const std::string& s){ Log("EVENT %s",s.c_str()); EnterCriticalSection(&cs); events.push_back(s); LeaveCriticalSection(&cs); }
 static void Call(u32 obj,u32 fn,void* parms){ orig[peSlot](obj,0,fn,(u32)parms,0); }
-static std::vector<std::string> drawn; static int fakeKey; static float fakeX=-1,fakeY=-1; static void Tick(bool paused=false); static u32 PC(); static void Ending(u32 c); static bool MenuBlocked(u32 obj,u32 fn); static void MenuHook(u32 obj,u32 fn,u32 parms); static void SkipIntro(u32 obj,u32 fn); static bool LockBefore(u32 o,u32 fn); static bool DimBlocked(u32 fn,u32 parms); static bool FanBlocked(u32 fn,u32 parms); static void Born(u32 o,u32 fn); static void Subtitle(u32 fn,u32 parms); static void LockAfter(u32 o);
+static std::vector<std::string> drawn; static int fakeKey; static float fakeX=-1,fakeY=-1; static void Tick(bool paused=false); static u32 PC(); static void Ending(u32 c); static void DeathScreen(u32 obj,u32 fn,u32 parms); static bool MenuBlocked(u32 obj,u32 fn); static void MenuHook(u32 obj,u32 fn,u32 parms); static void SkipIntro(u32 obj,u32 fn); static bool LockBefore(u32 o,u32 fn); static bool DimBlocked(u32 fn,u32 parms); static bool FanBlocked(u32 fn,u32 parms); static void Born(u32 o,u32 fn); static void Subtitle(u32 fn,u32 parms); static void LockAfter(u32 o);
 volatile u32 lastObj,lastFn; static u32 livePc;
 static const bool diag=getenv("QCAP_DIAG")!=0;
 template<int I> static void __fastcall Hook(u32 s,u32 e,u32 a,u32 b,u32 c){ lastObj=s; lastFn=a;
@@ -30,7 +30,7 @@ template<int I> static void __fastcall Hook(u32 s,u32 e,u32 a,u32 b,u32 c){ last
   if(I==peSlot&&GetCurrentThreadId()==gameThread)MenuHook(s,a,b);
   /* paused (menu open): PlayerTick stops, but the game still calls PlayerInput on the player's input object */
   if(I==peSlot&&GetCurrentThreadId()==gameThread){ static u32 inFn; static DWORD at; static bool in; DWORD t=GetTickCount(); if(!in&&t-at>=30&&livePc&&Rd<u32>(s+offOuter)==livePc&&(a==inFn||(!inFn&&Name(a)=="PlayerInput"))){ inFn=a; { static DWORD lastP; if(t-lastP>5000)Log("working while paused"); lastP=t; } at=t; in=true; if(PC())Tick(true); in=false; } }
-  bool wrap=I==peSlot&&GetCurrentThreadId()==gameThread&&LockBefore(s,a); orig[I](s,e,a,b,c); if(wrap)LockAfter(s); }
+  bool wrap=I==peSlot&&GetCurrentThreadId()==gameThread&&LockBefore(s,a); orig[I](s,e,a,b,c); if(wrap)LockAfter(s); if(I==peSlot&&GetCurrentThreadId()==gameThread)DeathScreen(s,a,b); }
 static Fn3 hooks[4]={Hook<0>,Hook<1>,Hook<2>,Hook<3>};
 static void Install(int i){ u32 f=cands[i]; u8 want[5]={0x55,0x8b,0xec,0x6a,0xff}; if(memcmp((void*)f,want,5)){Log("candidate %d has another prologue",i);return;} u8* t=(u8*)VirtualAlloc(0,32,MEM_COMMIT|MEM_RESERVE,PAGE_EXECUTE_READWRITE); memcpy(t,(void*)f,5); t[5]=0xE9; *(u32*)(t+6)=f+5-(u32)(t+10); orig[i]=(Fn3)t; DWORD p; VirtualProtect((void*)f,8,PAGE_EXECUTE_READWRITE,&p); LONG64 o=*(LONG64*)f,n=o; ((u8*)&n)[0]=0xE9; *(u32*)((u8*)&n+1)=(u32)hooks[i]-(f+5); InterlockedCompareExchange64((LONG64*)f,n,o); VirtualProtect((void*)f,8,p,&p); FlushInstructionCache(GetCurrentProcess(),(void*)f,8); }
 
@@ -50,10 +50,12 @@ static bool Resolve(u32 o,const std::string& path,Prop& p,u32& a){ u32 k=Rd<u32>
     if(!FindProp(k,part.c_str(),p))return false; a+=p.offset; if(idx>=0&&p.type=="ArrayProperty"){ TArr r=Rd<TArr>(a); if(idx>=r.num)return false; p=InnerOf(p); a=r.data+idx*p.elem; } } return true; }
 static bool NameId(const std::string& s,int out[2]){ TArr t=*(TArr*)gNames; for(int i=0;i<t.num;i++){ int f[2]={i,0}; if(NameAt((u32)f)==s){out[0]=i;out[1]=0;return true;} } return false; }
 static std::deque<std::wstring> keep;
+// UTF-8, or one byte per letter if it isn't
+static std::wstring Wide(const std::string& v){ int n=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,v.data(),(int)v.size(),0,0); std::wstring w; if(n>0){ w.resize(n); MultiByteToWideChar(CP_UTF8,0,v.data(),(int)v.size(),&w[0],n); } else for(char c:v)w+=(wchar_t)(unsigned char)c; return w; }
 static bool Put(const Prop& p,u32 a,const std::string& v){ const std::string& t=p.type;
   if(t=="IntProperty")*(int*)a=atoi(v.c_str()); else if(t=="FloatProperty")*(float*)a=(float)atof(v.c_str()); else if(t=="ByteProperty")*(u8*)a=(u8)atoi(v.c_str());
   else if(t=="BoolProperty"){ if(v=="true"||v=="1")*(u32*)a|=p.mask; else *(u32*)a&=~p.mask; } else if(t=="NameProperty"){ return NameId(v,(int*)a); }
-  else if(t=="StrProperty"){ keep.push_back(std::wstring(v.begin(),v.end())); if(keep.size()>50)keep.pop_front(); TArr r={(u32)keep.back().c_str(),(int)v.size()+1,(int)v.size()+1}; *(TArr*)a=r; }
+  else if(t=="StrProperty"){ keep.push_back(Wide(v)); if(keep.size()>50)keep.pop_front(); TArr r={(u32)keep.back().c_str(),(int)keep.back().size()+1,(int)keep.back().size()+1}; *(TArr*)a=r; }
   else if(t=="ObjectProperty"||t=="ClassProperty"||t=="ComponentProperty")*(u32*)a=v=="None"?0:Target(v);
   else if(t=="StructProperty"){ float f[4]={0}; int n=sscanf(v.c_str(),"%f,%f,%f,%f",f,f+1,f+2,f+3); auto ps=Props(StructOf(p)); for(int i=0;i<n&&i<(int)ps.size();i++){ if(ps[i].type=="IntProperty")*(int*)(a+ps[i].offset)=(int)f[i]; else *(float*)(a+ps[i].offset)=f[i]; } }
   else return false; return true; }
@@ -127,6 +129,7 @@ static void Keys(){ static const int vk[6]={VK_NEXT,VK_INSERT,VK_HOME,VK_PRIOR,V
 #include "ap.h"
 #include "menu.h"
 #include "ending.h"
+#include "deaths.h"
 // Logos, seizure and autosave screens: tell the game its menu was shown before, right before the first of these screens starts.
 // The game then skips them itself, as it does when you come back to the menu later on.
 static void SkipIntro(u32 obj,u32 fn){ static int seen; if(seen>=8)return; static std::map<u32,bool> isStart; auto i=isStart.find(fn); if(i==isStart.end())i=isStart.emplace(fn,Name(fn)=="Start").first; if(!i->second)return;
