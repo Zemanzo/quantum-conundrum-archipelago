@@ -27,17 +27,20 @@ static void Orange(){ static const int shade[]={0xFFB84A,0xFFB439,0xFFAE29,0xFFA
   for(int k=n;k>0;k--){ float r=0.91f*k/n; int color=mix(r-0.45f/n); if(r<=0.745f){ Oval(x,y,rx*r,ry*r,color); continue; }
     Pen("lineStyle",{}); Pen("beginFill",{color,100}); const float s=338/8.f,q=1/cosf(s/2*rad); auto at=[&](float deg,float d){ return std::vector<Arg>{x+rx*d*cosf(deg*rad),y+ry*d*sinf(deg*rad)}; };
     Pen("moveTo",at(68,r)); for(int i=1;i<=8;i++){ auto a=at(68+(i-0.5f)*s,r*q),b=at(68+i*s,r); a.insert(a.end(),b.begin(),b.end()); Pen("curveTo",a); } Pen("lineTo",at(406,0.73f)); Pen("lineTo",at(428,0.73f)); Pen("endFill",{}); } }
-// Archipelago's circles in white. Each one leaves a gap around the ones on top of it, so the orange shows through.
-static void WhiteLogo(float x,float y,float z){ static const int ball[6][2]={{0,-155},{-146,-73},{145,-73},{-146,69},{145,69},{0,155}};
-  for(int i=0;i<6;i++){ std::vector<float> p; for(int k=0;k<120;k++){ float c=cosf(k*0.0523599f),s=sinf(k*0.0523599f),r=100; for(int j=i+1;j<6;j++){ float dx=(float)(ball[j][0]-ball[i][0]),dy=(float)(ball[j][1]-ball[i][1]),b=c*dx+s*dy,d=128*128-(dx*dx+dy*dy-b*b); if(b>0&&d>0)r=std::min(r,b-sqrtf(d)); } p.push_back(x+(ball[i][0]+r*c)*z); p.push_back(y+(ball[i][1]+r*s)*z); } Shape(p,0xFFFFFF,100); } }
-// A soft light around the white circles: rings around the outline of the whole logo, each a little larger and almost transparent. The gaps between the circles keep their orange (`gaps` lights them a bit).
-// It stays inside the orange circle and off the tail of the Q, which covers the lower right from about 46 to 68 degrees.
-static float logoSize=0.183f,logoGlow=0,logoReach=40,logoGaps=0; static int logoColor=0xFFE9A8;
-static void Glow(float x,float y,float z,float strength,float reach,float gaps){ static const int ball[6][2]={{0,-155},{-146,-73},{145,-73},{-146,69},{145,69},{0,155}}; const int n=14,m=180; if(strength<=0)return;
-  auto outline=[&](float R,bool back){ for(int k=0;k<=m;k++){ float a=(back?m-k:k)*6.2831853f/m,c=cosf(a),s=sinf(a),r=0; for(auto& b:ball){ float t=c*b[0]+s*b[1],d=R*R-(b[0]*b[0]+b[1]*b[1]-t*t); if(d>0)r=std::max(r,t+sqrtf(d)); }
-      float u=r*c*z,v=r*s*z,dist=sqrtf(u*u/(58.6f*58.6f)+v*v/(57.3f*57.3f)),deg=atan2f(v/57.3f,u/58.6f)*57.29578f,most=deg>46&&deg<68?0.745f+0.004f*std::max(0.f,deg-48):0.9f; if(dist>most){ u*=most/dist; v*=most/dist; } Pen(k?"lineTo":"moveTo",{x+u,y+v}); } };
-  auto light=[&](float t){ return strength*(1-t)*(1-t); }; Pen("lineStyle",{}); if(gaps>0){ Pen("beginFill",{logoColor,gaps}); outline(100,false); Pen("endFill",{}); }
-  for(int i=0;i<n;i++){ float t=1-(i+1.f)/n; Pen("beginFill",{logoColor,light(t)-light(t+1.f/n)}); outline(100+reach*(t+0.5f/n),false); outline(97,true); Pen("endFill",{}); } }
+// Archipelago's circles in white, and the light around them. Each circle leaves a gap around the ones on top of it, so the orange shows through.
+// The light is a stack of almost transparent shapes, each a little larger. Between the circles: first the gaps get narrower, and once those are closed the hole in the middle gets smaller. Around the logo: rings that are dark again just before the edge of the orange.
+// It stays off the tail of the Q, which covers the lower right from about 46 to 68 degrees.
+static const int BALL[6][2]={{0,-155},{-146,-73},{145,-73},{-146,69},{145,69},{0,155}};
+static float logoSize=0.183f,logoBall=100,logoGlow=0,logoReach=40; static int logoColor=0xFFE9A8;
+static float Edge(float c,float s,float R,bool hole){ float r=hole?999.f:0.f; for(auto& b:BALL){ float t=c*b[0]+s*b[1],d=R*R-(b[0]*b[0]+b[1]*b[1]-t*t); if(d>0&&t>0)r=hole?std::min(r,t-sqrtf(d)):std::max(r,t+sqrtf(d)); } return hole||r>0?r:140; } // where the outline of the six circles together is, or that of the hole between them (140: between two small circles that don't touch)
+static void Dot(float x,float y,float u,float v,bool first){ float dist=sqrtf(u*u/(58.6f*58.6f)+v*v/(57.3f*57.3f)),deg=atan2f(v/57.3f,u/58.6f)*57.29578f,most=deg>46&&deg<68?0.745f+0.004f*std::max(0.f,deg-48):0.9f; if(dist>most){ u*=most/dist; v*=most/dist; } Pen(first?"moveTo":"lineTo",{x+u,y+v}); }
+static void Balls(float x,float y,float z,float R,float cut,float inside){ const int m=90; for(int i=0;i<6;i++)for(int k=0;k<=m;k++){ float a=k*6.2831853f/m,c=cosf(a),s=sinf(a),r=R; for(int j=i+1;j<6;j++){ float dx=(float)(BALL[j][0]-BALL[i][0]),dy=(float)(BALL[j][1]-BALL[i][1]),b=c*dx+s*dy,d=cut*cut-(dx*dx+dy*dy-b*b); if(b>0&&d>0)r=std::min(r,b-sqrtf(d)); }
+  float u=BALL[i][0]+r*c,v=BALL[i][1]+r*s; if(inside>0){ float l=sqrtf(u*u+v*v),e=l>1?Edge(u/l,v/l,inside,false):l; if(l>e){ u*=e/l; v*=e/l; } } Dot(x,y,u*z,v*z,!k); } }
+static void Outline(float x,float y,float z,float R,bool hole){ const int m=180; for(int k=0;k<=m;k++){ float a=(hole?m-k:k)*6.2831853f/m,c=cosf(a),s=sinf(a),r=Edge(c,s,R,hole); Dot(x,y,r*c*z,r*s*z,!k); } }
+static void WhiteLogo(float x,float y,float z,float ball,float strength,float reach){ const int n=16; const float gap=28,side=50.5f/z-155-ball; Pen("lineStyle",{});
+  if(strength>0)for(int around=0;around<2;around++)for(int i=0;i<n;i++){ float t=1-(i+1.f)/n,to=around?side:reach,e=to*(t+0.5f/n); auto light=[&](float t){ return strength*powf(1-t,around?1.8f:1.5f); }; Pen("beginFill",{logoColor,light(t)-light(t+1.f/n)});
+    if(around){ Outline(x,y,z,ball+e,false); Outline(x,y,z,ball,false); } else if(e*2<gap)Balls(x,y,z,ball+e,ball+gap-e,ball); else { Outline(x,y,z,ball,false); if(ball+e<150)Outline(x,y,z,ball+e,true); } Pen("endFill",{}); }
+  Pen("beginFill",{0xFFFFFF,100}); Balls(x,y,z,ball,ball+gap,0); Pen("endFill",{}); }
 // The game moves a small electron around its own atom. It would come out from under the orange circle, so it is hidden. Both clips have no name of their own, so they are found by what they are: the logo is the only clip of 75 frames.
 static void HideElectron(){ static u32 on; static std::string e; auto hidden=[&]{ return on==canvas&&!e.empty()&&FlashNumber(e+"._totalframes")==1&&FlashNumber(e+"._visible")==0; }; if(hidden())return; on=canvas; e.clear();
   for(int i=0;i<100;i++){ std::string a="_root.instance"+std::to_string(i); if(FlashNumber(a+"._totalframes")!=75||FlashNumber(a+"._width")<700)continue;
@@ -45,7 +48,7 @@ static void HideElectron(){ static u32 on; static std::string e; auto hidden=[&]
 static void DrawLogo(){ // under "CONUNDRUM", and Archipelago's circles in the window of the Q
   Shape({636,304,1022,300,1027,353,632,357},0,100);
   for(int layer=0;layer<3;layer++){ static const float thick[]={9,6,2.5f}; static const int color[]={0x3D7BE8,0x9CCBFF,0xF2F9FF}; float x=661; for(char c:std::string("ARCHIPELAGO")){ float w=c=='I'?0.f:22.f; for(auto& s:Letter(c))Line(s,x,313-(layer==2?1.f:0.f),w,31,thick[layer],color[layer]); x+=w+12; } }
-  Orange(); Glow(416.9f,176.6f,logoSize,logoGlow,logoReach,logoGaps); WhiteLogo(416.9f,176.6f,logoSize); }
+  Orange(); WhiteLogo(416.9f,176.6f,logoSize,logoBall,logoGlow,logoReach); }
 static int texts; static void Text(const std::string& s,float x,float y,float w,float size,const char* color){ std::string n="t"+std::to_string(texts++),t=pen+"."+n; Pen("createTextField",{n,100+texts,x,y,w,size*1.7f});
   for(const char* v:{"embedFonts","html"})CallText(canvas,"SetVariableBool",{t+"."+v,"true"}); CallText(canvas,"SetVariableBool",{t+".selectable","false"}); std::string html="<font face='$WonkersFont' size='"+std::to_string((int)size)+"' color='"+color+"'>"+s+"</font>"; CallText(canvas,"SetVariableString",{t+".htmlText",html}); drawn.push_back("TEXT\t"+std::to_string((int)x)+"\t"+std::to_string((int)y)+"\t"+std::to_string((int)size)+"\t"+color+"\t"+s); }
 static void Row(const std::string& name,bool open,float x,float y){
@@ -97,4 +100,4 @@ static void MenuDraw(u32 c){ static DWORD last; DWORD t=GetTickCount(); if(t-las
   if(Open(hud,"MainMenuMovie",m)){ canvas=m; if(FlashNumber("_root.qcap._height")<1&&FlashNumber("_root.btn_PressStart._x")>0){ NewClip("qcap",27); DrawLogo(); Log("menu: drew the logo, height %g",FlashNumber("_root.qcap._height")); } if(FlashNumber("_root.qcap._height")>1)HideElectron(); }
   static u32 on; static std::string shown; if(!(ap||practice)||!Open(hud,"PauseMenuMovie",m)){ on=0; return; }
   std::string now; for(auto& s:lockedDims)now+=s+","; for(auto& s:locks)now+=s+","; now+=goalMap+std::to_string(juice)+(openMaps.count(goalMap)?"+":"-"); canvas=m; if(on==m&&shown==now&&FlashNumber("_root.qcap._height")>1)return; on=m; shown=now; NewClip("qcap",19); /* 19: the last layer that turns with the page */ DrawTracker(); Log("pause menu: drew what is locked, height %g",FlashNumber("_root.qcap._height")); }
-static std::string LogoTest(const std::vector<std::string>& w){ logoSize=(float)atof(w[1].c_str()); logoGlow=(float)atof(w[2].c_str()); logoReach=(float)atof(w[3].c_str()); logoColor=(int)strtol(w[4].c_str(),0,16); logoGaps=w.size()>5?(float)atof(w[5].c_str()):0; if(!Alive(canvas))return "no menu"; NewClip("qcap",27); DrawLogo(); return "ok"; }
+static std::string LogoTest(const std::vector<std::string>& w){ logoSize=(float)atof(w[1].c_str()); logoGlow=(float)atof(w[2].c_str()); logoReach=(float)atof(w[3].c_str()); logoColor=(int)strtol(w[4].c_str(),0,16); logoBall=w.size()>5?(float)atof(w[5].c_str()):100; if(!Alive(canvas))return "no menu"; NewClip("qcap",27); DrawLogo(); return "ok"; }
