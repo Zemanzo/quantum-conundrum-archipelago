@@ -31,7 +31,7 @@ static void Orange(){ static const int shade[]={0xFFB84A,0xFFB439,0xFFAE29,0xFFA
 // The light is a stack of almost transparent shapes, each a little larger. Between the circles: first the gaps get narrower, and once those are closed the hole in the middle gets smaller. Around the logo: rings that are dark again just before the edge of the orange.
 // It stays off the tail of the Q, which covers the lower right from about 46 to 68 degrees.
 static const int BALL[6][2]={{0,-155},{-146,-73},{145,-73},{-146,69},{145,69},{0,155}};
-static float logoSize=0.183f,logoBall=100,logoGlow=0,logoReach=40; static int logoColor=0xFFE9A8;
+static float logoSize=0.183f,logoBall=88,logoGlow=85,logoReach=110; static int logoColor=0xFFE9A8;
 static float Edge(float c,float s,float R,bool hole){ float r=hole?999.f:0.f; for(auto& b:BALL){ float t=c*b[0]+s*b[1],d=R*R-(b[0]*b[0]+b[1]*b[1]-t*t); if(d>0&&t>0)r=hole?std::min(r,t-sqrtf(d)):std::max(r,t+sqrtf(d)); } return hole||r>0?r:140; } // where the outline of the six circles together is, or that of the hole between them (140: between two small circles that don't touch)
 static void Dot(float x,float y,float u,float v,bool first){ float dist=sqrtf(u*u/(58.6f*58.6f)+v*v/(57.3f*57.3f)),deg=atan2f(v/57.3f,u/58.6f)*57.29578f,most=deg>46&&deg<68?0.745f+0.004f*std::max(0.f,deg-48):0.9f; if(dist>most){ u*=most/dist; v*=most/dist; } Pen(first?"moveTo":"lineTo",{x+u,y+v}); }
 static void Balls(float x,float y,float z,float R,float cut,float inside){ const int m=90; for(int i=0;i<6;i++)for(int k=0;k<=m;k++){ float a=k*6.2831853f/m,c=cosf(a),s=sinf(a),r=R; for(int j=i+1;j<6;j++){ float dx=(float)(BALL[j][0]-BALL[i][0]),dy=(float)(BALL[j][1]-BALL[i][1]),b=c*dx+s*dy,d=cut*cut-(dx*dx+dy*dy-b*b); if(b>0&&d>0)r=std::min(r,b-sqrtf(d)); }
