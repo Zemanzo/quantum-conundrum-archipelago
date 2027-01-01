@@ -21,11 +21,19 @@ static std::vector<std::vector<float>> Letter(char c){ switch(c){
   case 'C':return {{1,.28f,1,.17f,.8f,0,.2f,0,0,.17f,0,.83f,.2f,1,.8f,1,1,.83f,1,.72f}}; case 'H':return {{0,0,0,1},{1,0,1,1},{0,.5f,1,.5f}}; case 'I':return {{0,0,0,1}};
   case 'P':return {{0,1,0,0,.8f,0,1,.15f,1,.45f,.8f,.6f,0,.6f}}; case 'E':return {{1,0,0,0,0,1,1,1},{0,.5f,.8f,.5f}}; case 'L':return {{0,0,0,1,1,1}};
   case 'G':return {{1,.28f,1,.17f,.8f,0,.2f,0,0,.17f,0,.83f,.2f,1,.8f,1,1,.83f,1,.55f,.6f,.55f}}; default:return {{.2f,0,.8f,0,1,.17f,1,.83f,.8f,1,.2f,1,0,.83f,0,.17f,.2f,0}}; } }
+// The orange circle in the Q, painted over the atom. It stays inside the edge, and off the tail of the Q (between 40 and 70 degrees, clockwise from the right), so those stay as they are.
+static void Orange(){ static const int shade[]={0xFFB84A,0xFFB439,0xFFAE29,0xFFA51C,0xFF9E12,0xFF980C,0xFF9108,0xF68500,0xEE7D00,0xE67500,0xDE6D00,0xD56500,0xC55D00,0xBD5700,0xAE4F00,0xA14800,0x944000,0x853900}; // from the middle out, 5% each
+  const float x=416.9f,y=176.6f,rx=58.6f,ry=57.3f,rad=0.0174533f; const int n=36; auto mix=[&](float r){ float p=r*20-0.5f; int i=p<0?0:p>16?16:(int)p; float f=p<0?0:p-i; int c=0; for(int b=0;b<24;b+=8){ float u=(float)((shade[i]>>b)&255),v=(float)((shade[i+1]>>b)&255),w=u+(v-u)*f; c|=(int)(w<0?0:w>255?255:w)<<b; } return c; };
+  for(int k=n;k>0;k--){ float r=0.91f*k/n; int color=mix(r-0.45f/n); if(r<=0.75f){ Oval(x,y,rx*r,ry*r,color); continue; }
+    Pen("lineStyle",{}); Pen("beginFill",{color,100}); const float s=330/8.f,q=1/cosf(s/2*rad); auto at=[&](float deg,float d){ return std::vector<Arg>{x+rx*d*cosf(deg*rad),y+ry*d*sinf(deg*rad)}; };
+    Pen("moveTo",at(70,r)); for(int i=1;i<=8;i++){ auto a=at(70+(i-0.5f)*s,r*q),b=at(70+i*s,r); a.insert(a.end(),b.begin(),b.end()); Pen("curveTo",a); } Pen("lineTo",at(400,0.7f)); Pen("lineTo",at(430,0.7f)); Pen("endFill",{}); } }
+// Archipelago's circles in white. Each one leaves a gap around the ones on top of it, so the orange shows through.
+static void WhiteLogo(float x,float y,float z){ static const int ball[6][2]={{0,-155},{-146,-73},{145,-73},{-146,69},{145,69},{0,155}};
+  for(int i=0;i<6;i++){ std::vector<float> p; for(int k=0;k<120;k++){ float c=cosf(k*0.0523599f),s=sinf(k*0.0523599f),r=100; for(int j=i+1;j<6;j++){ float dx=(float)(ball[j][0]-ball[i][0]),dy=(float)(ball[j][1]-ball[i][1]),b=c*dx+s*dy,d=128*128-(dx*dx+dy*dy-b*b); if(b>0&&d>0)r=std::min(r,b-sqrtf(d)); } p.push_back(x+(ball[i][0]+r*c)*z); p.push_back(y+(ball[i][1]+r*s)*z); } Shape(p,0xFFFFFF,100); } }
 static void DrawLogo(){ // under "CONUNDRUM", and Archipelago's circles in the window of the Q
   Shape({636,304,1022,300,1027,353,632,357},0,100);
   for(int layer=0;layer<3;layer++){ static const float thick[]={9,6,2.5f}; static const int color[]={0x3D7BE8,0x9CCBFF,0xF2F9FF}; float x=661; for(char c:std::string("ARCHIPELAGO")){ float w=c=='I'?0.f:22.f; for(auto& s:Letter(c))Line(s,x,313-(layer==2?1.f:0.f),w,31,thick[layer],color[layer]); x+=w+12; } }
-  const float x=417.6f,y=174.7f,z=0.183f; Oval(x,y+1,62.5f,58.5f,0x16275A);
-  struct Ball{ int x,y,color; }; for(auto& b:std::vector<Ball>{{0,-155,0xC97682},{-146,-73,0xEEE391},{145,-73,0x75C275},{-146,69,0x767EBD},{145,69,0xCA94C2},{0,155,0xD9A07D}}){ Oval(x+b.x*z,y+b.y*z,128*z,128*z,0x16275A); Oval(x+b.x*z,y+b.y*z,100*z,100*z,b.color); } }
+  Orange(); WhiteLogo(416.9f,176.6f,0.183f); }
 static int texts; static void Text(const std::string& s,float x,float y,float w,float size,const char* color){ std::string n="t"+std::to_string(texts++),t=pen+"."+n; Pen("createTextField",{n,100+texts,x,y,w,size*1.7f});
   for(const char* v:{"embedFonts","html"})CallText(canvas,"SetVariableBool",{t+"."+v,"true"}); CallText(canvas,"SetVariableBool",{t+".selectable","false"}); std::string html="<font face='$WonkersFont' size='"+std::to_string((int)size)+"' color='"+color+"'>"+s+"</font>"; CallText(canvas,"SetVariableString",{t+".htmlText",html}); drawn.push_back("TEXT\t"+std::to_string((int)x)+"\t"+std::to_string((int)y)+"\t"+std::to_string((int)size)+"\t"+color+"\t"+s); }
 static void Row(const std::string& name,bool open,float x,float y){
