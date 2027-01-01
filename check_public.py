@@ -16,10 +16,13 @@ for root, _, files in os.walk(game):
         if os.path.getsize(p) > sizes: continue
         seen += 1; h = mine.get(hashlib.sha256(flat(open(p, "rb").read())).digest())
         if h: bad.append(f"{blobs[h]} is the game's {p}")
-kinds = {".md", ".bat", ".py", ".h", ".cpp", ".ps1", ".txt", ".csv", ".json", ".sh", ""}
+# Pictures we drew ourselves, by their exact contents. The source of the client's icon is apworld/tools/icon.svg. Any other picture is refused.
+ours = {"17982636a045ca0aa4a5034240233e9e69cfc487f849cc0dc661fc77495f2943"}
+kinds = {".md", ".bat", ".py", ".h", ".cpp", ".ps1", ".txt", ".csv", ".json", ".sh", ".svg", ""}
 private = re.compile(rb"[\w.+-]+@[\w-]+\.\w+|[a-z]:\\users\\(?!public)|/c/users/|gh[opsu]_\w{20}|github_pat_|7656119\d{10}|-----begin", re.I)
 for h, d in data.items():
     n = blobs[h]
+    if hashlib.sha256(d).hexdigest() in ours: continue
     if b"\0" in d: bad.append(f"{n} is binary")
     if len(d) > 200_000: bad.append(f"{n} is large: {len(d)}")
     if any(os.path.splitext(os.path.basename(x))[1].lower() not in kinds and x != ".gitignore" for x in n): bad.append(f"{n} has an unexpected type")

@@ -1,6 +1,6 @@
 from BaseClasses import ItemClassification, Region
 from worlds.AutoWorld import WebWorld, World
-from worlds.LauncherComponents import Component, Type, components, launch as launch_component
+from worlds.LauncherComponents import Component, Type, components, icon_paths, launch as launch_component
 
 import logging
 from itertools import combinations
@@ -21,8 +21,9 @@ def run_client(*args: str) -> None:
     launch_component(launch, name="Quantum Conundrum Client", args=args)
 
 
+icon_paths["quantum_conundrum"] = f"ap:{__name__}/icon.png"
 components.append(Component("Quantum Conundrum Client", func=run_client, game_name=GAME, component_type=Type.CLIENT,
-                            supports_uri=True))
+                            supports_uri=True, icon="quantum_conundrum"))
 
 
 class QCWeb(WebWorld):

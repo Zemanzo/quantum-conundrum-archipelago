@@ -34,7 +34,9 @@
 !apworld/quantum_conundrum/
 !apworld/quantum_conundrum/*.py
 !apworld/quantum_conundrum/archipelago.json
+!apworld/quantum_conundrum/icon.png
 !apworld/tools/
+!apworld/tools/icon.svg
 !apworld/tools/make_data.py
 !apworld/tools/make_table.py
 !apworld/tools/tighten.py
