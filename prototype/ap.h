@@ -56,6 +56,7 @@ static void Gate(u32 c){ static DWORD last,since; static bool sent; static int p
   ResetSubtitles(c,"leaving the level"); if(Resolve(h,"OpenMenuLevelDestination",p,a))*(u8*)a=id>=0?1:0; CallText(h,"OpenLevelFromMenu",{}); }
 // ---- menus: mark locked levels in the level select, and show new items in the title while no level is on screen ----
 static u32 titleOf,levelMenu; static bool overview; static bool OverviewKeys(); // overview: the list of all levels is on screen
+static void LeaveLevel(u32 c);
 static void MenuHook(u32 obj,u32 fn,u32 parms){ if(!ap)return; static std::map<u32,int> kind; auto i=kind.find(fn); if(i==kind.end()){ std::string n=Name(fn); i=kind.emplace(fn,n=="SetLevelListPropertiesAndObjects"?1:n=="WidgetInitialized"?2:0).first; } if(!i->second)return;
   Prop q; std::map<std::string,u32> v; std::map<std::string,std::string> nm; for(auto& x:Props(fn)){ if(x.type=="ObjectProperty")v[PName(x)]=Rd<u32>(parms+x.offset); else if(x.type=="NameProperty")nm[PName(x)]=NameAt(parms+x.offset); }
   if(i->second==2){ std::string k=ClassName(obj); if(k=="TryGFxUI_LevelSelectAndStatsMenu")levelMenu=obj; if(nm["WidgetName"]=="lblTitle"&&(k=="TryGFxUI_LevelSelectAndStatsMenu"||k=="TryGFxUI_LevelChallengeMenu"))titleOf=v["Widget"]; return; }
@@ -65,7 +66,7 @@ static void MenuTitle(){ if(lastItem.empty()||!Alive(titleOf)||GetTickCount()-it
 static bool MenuBlocked(u32 obj,u32 fn){ if(!ap)return false; static std::map<u32,int> kind; auto i=kind.find(fn); if(i==kind.end()){ std::string n=Name(fn); int k=(n=="OnPlaySelectedLevel"||n=="OnPlaySelectedLevelAsChallenge")?1:n=="OnShowLeaderboardsForLevel"?3:n=="OnBackToPreviousScreen"?4:(n=="OnContinueGame"||n=="OnNewGame")?2:0; i=kind.emplace(fn,k).first; }
   if(!i->second)return false; if(i->second==2){ CallText(obj,"OnLevelSelectAndStats",{}); return true; } // these would ignore which levels you have
   if(overview&&obj==levelMenu)return i->second!=4||OverviewKeys(); if(i->second>2)return false; // the hidden list of the game must not start anything; Enter picks a level, also when the game thinks Back is selected
-  u32 c=PC(); std::string m=c?MapOf(c,atoi(Unquote(CallText(obj,"GetSelectedLevelId",{})).c_str())):""; bool no=!openMaps.count(m); Log("AP: picked %s, %s",m.c_str(),no?"locked":"open"); return no; }
+  u32 c=PC(); std::string m=c?MapOf(c,atoi(Unquote(CallText(obj,"GetSelectedLevelId",{})).c_str())):""; bool no=!openMaps.count(m); Log("AP: picked %s, %s",m.c_str(),no?"locked":"open"); if(!no&&c)LeaveLevel(c); return no; }
 
 // ---- practice mode: every level open, no server; the panel (practice-panel.ps1) and two keys switch the locks ----
 static const bool glitchTest=getenv("QCAP_GLITCH")!=0; static std::string testKeys; // the glitched test: glitched-panel.ps1 decides what is locked, F3 starts the test again and F4 skips it

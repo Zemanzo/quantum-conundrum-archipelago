@@ -56,20 +56,29 @@ static void Vanish(u32 c,u32 o){ Prop p; u32 a; char b[96]; if(!Ready(o))return;
   Gone& g=i->second; if(Resolve(c,"CurrentlyGrabbedObject",p,a)&&Rd<u32>(a)==o)CallText(c,"ManualDrop",{}); if(Resolve(o,"Physics",p,a)&&Rd<u8>(a))g.phys=Rd<u8>(a); g.home=l; g.park={l.x,l.y,l.z-20000};
   static bool tell=getenv("QCAP_TRACE")!=0; auto T=[&](const char* w){ if(tell)Log("vanish %x %s %s at %.0f %.0f %.0f phys %u delete %d",o,Path(o).c_str(),w,l.x,l.y,l.z,g.phys,Flag(o,"bDeleteMe")); };
   T("physics"); CallText(o,"SetPhysics",{"0"}); T("hide"); CallText(o,"SetHidden",{"true"}); T("move"); Num(b,g.park); CallText(o,"SetLocation",{b}); T("done"); }
-// The game saves how an object starts, to put it back that way when the puzzle restarts. What was saved while it was locked has to be made good, or the lock comes back with every restart.
+// The game saves how an object starts, to put it back that way when you die or restart the puzzle. What was saved while it was locked has to be made good, or the lock comes back with every restart.
 static void SetSaved(u32 o,const char* n,u32 v){ Field f; if(FieldOf(o,n,f))Set(o+f.off,f.mask,v); }
 static void SavedPhysics(u32 o,const char* n,u32 v){ Prop p; u32 a; if(Resolve(o,n,p,a)&&!Rd<u8>(a))*(u8*)a=(u8)v; }
-static void Released(u32 at,const Held& h){ Set(at,h.mask,h.wanted); Field f; if(!h.list&&FieldOf(h.obj,"bActorNotGrabbable",f)&&at==h.obj+f.off&&h.mask==f.mask){ SetSaved(h.obj,"bInitActorNotGrabbable",h.wanted); SetSaved(h.obj,"bStartActorNotGrabbable",h.wanted); } }
+static const char* const SAVED[][2]={{"bActorNotGrabbable","bInitActorNotGrabbable"},{"bActorNotGrabbable","bStartActorNotGrabbable"},{"bActive","bInitActive"},{"bActive","bStartActive"},{"bActive","bActiveAtInit"},{"bActive","bActiveAtStart"},{"bOn","bInitOn"},{"bOn","bStartOn"},{"TimerToWaitUpright","TimerToWaitUprightInit"},{"TimerToWaitUpright","TimerToWaitUprightStart"}}; // a field that gets locked, and the fields of the same object where the game saves it: Init at a checkpoint, Start at the start of the puzzle
+static void Released(u32 at,const Held& h){ Set(at,h.mask,h.wanted); if(h.list)return; for(auto& s:SAVED){ Field f; if(FieldOf(h.obj,s[0],f)&&at==h.obj+f.off&&h.mask==f.mask)SetSaved(h.obj,s[1],h.wanted); } }
 static void Return(u32 o,const Gone& g){ if(!Ready(o))return; char b[96]; Num(b,g.home); CallText(o,"SetLocation",{b}); if(Flag(o,"bDormant"))return; SavedPhysics(o,"InitPhysics",g.phys); SavedPhysics(o,"StartPhysics",g.phys); SetSaved(o,"bHiddenAtReset",0); SetSaved(o,"bHiddenAtStart",0); CallText(o,"SetHidden",{"false"}); char n[8]; sprintf(n,"%u",g.phys); CallText(o,"SetPhysics",{n}); Prop p; u32 a; if(Resolve(o,"StaticMeshComponent",p,a)&&Rd<u32>(a)){ CallText(Rd<u32>(a),"WakeRigidBody",{}); } }
+// Rarely, the physics engine moves a piece that just came back to where it was parked. Look again for a few seconds.
+static std::map<u32,std::pair<Gone,DWORD>> back;
+static void StillBack(){ for(auto i=back.begin();i!=back.end();){ u32 o=i->first; Gone& g=i->second.first; if(!Exists(o)||Rd<u32>(o+offClass)!=g.cls||Flag(o,"bDeleteMe")||GetTickCount()-i->second.second>5000||gone.count(o)){ i=back.erase(i); continue; }
+    Prop p; u32 a; if(Resolve(o,"Location",p,a)){ Vec l=Rd<Vec>(a); if(fabsf(l.x-g.park.x)+fabsf(l.y-g.park.y)<2000&&fabsf(l.z-g.park.z)<3000){ Log("unlock: %s was back in the parking place, moving it again",Path(o).c_str()); CallText(o,"SetPhysics",{"0"}); Return(o,g); } } ++i; } }
 // These kinds are gone while they're locked. The others stay where they are, but can't be used.
 static bool Removed(const char* k){ return k&&(!strcmp(k,"furniture")||!strcmp(k,"safes")); }
-static void Furniture(u32 c){ for(u32 o:fresh)if(Exists(o)&&IsA(o,"TryKActor")){ const char* k=CarryCat(o); if(Removed(k)&&locks.count(k))Vanish(c,o); } fresh.clear();
-  for(auto i=gone.begin();i!=gone.end();){ u32 o=i->first; Gone& g=i->second; if(!Exists(o)||Flag(o,"bDeleteMe")||Rd<u32>(o+offClass)!=g.cls){ i=gone.erase(i); continue; } if(!locks.count(g.cat)){ Return(o,g); i=gone.erase(i); continue; }
+static void Furniture(u32 c){ StillBack(); for(u32 o:fresh)if(Exists(o)&&IsA(o,"TryKActor")){ const char* k=CarryCat(o); if(Removed(k)&&locks.count(k))Vanish(c,o); } fresh.clear();
+  for(auto i=gone.begin();i!=gone.end();){ u32 o=i->first; Gone& g=i->second; if(!Exists(o)||Flag(o,"bDeleteMe")||Rd<u32>(o+offClass)!=g.cls){ i=gone.erase(i); continue; } if(!locks.count(g.cat)){ Return(o,g); back[o]={g,GetTickCount()}; i=gone.erase(i); continue; }
     Prop p; u32 a; if(Resolve(o,"Location",p,a)){ Vec l=Rd<Vec>(a); if(fabsf(l.x-g.park.x)+fabsf(l.y-g.park.y)+fabsf(l.z-g.park.z)>50)Vanish(c,o); else if(!Flag(o,"bHidden"))CallText(o,"SetHidden",{"true"}); } ++i; } }
 static std::string Arch(u32 o){ Prop p; u32 a; return Resolve(o,"ObjectArchetype",p,a)?Name(Rd<u32>(a)):""; }
 // More things in the game are a TryDolli: doors that robots come out of, and hatches (ar_crate_enter) that drop things on a conveyor belt. Neither looks like a DOLLI, so they keep working.
 static bool IsDolli(u32 o){ if(!IsA(o,"TryDolli"))return false; std::string a=Arch(o); return a.find("robot_door")==std::string::npos&&a!="ar_crate_enter"; }
 static bool MadeByDolli(u32 o){ Prop p; u32 a; for(int i=0;i<4;i++){ if(!Resolve(o,("VariableLinks["+std::to_string(i)+"].LinkedVariables").c_str(),p,a))break; TArr v=Rd<TArr>(a); for(int k=0;k<v.num&&k<16;k++){ u32 var=Rd<u32>(v.data+4*k),b; Prop q; if(var&&Resolve(var,"ObjValue",q,b))if(u32 d=Rd<u32>(b))if(IsDolli(d))return true; } } return false; }
+// Three levels have a film (and credits) behind them and then go to the main menu. Unless it's the final level of the seed, cut that off: the finish has been saved by then. ending.h does what comes after it.
+static bool StepOf(const std::string& n,const char* pack,const char* step){ size_t k=strlen(step); return !n.compare(0,strlen(pack),pack)&&n.size()>k&&!n.compare(n.size()-k,k,step)&&n.find(".Prefabs.")==std::string::npos; }
+static const char* const ENDINGS[][4]={{"try_wingD_02","try_wingD_02.",".TrySeqAct_FadeToBlack_1",".TrySeqAct_LevelSelectCallback_3"},{"try_wingE_04","try_wingE_04_geo.",".TrySeqAct_FadeToBlack_2",".TrySeqAct_LevelSelectCallback_0"},{"try_wingF_10","try_wingF_10.",".TrySeqAct_FadeToBlack_2",".TrySeqAct_LevelSelectCallback_2"}}; // level, package, the step that starts the film, the step before it that saves the result
+static bool cutEndings; static std::string keepEnding; // the level that keeps its ending
 static void Scan(){ auto L=[&](const char* c){ return locks.count(c)>0; };
   if(L("safes")||L("furniture")||L("light")||L("birds")||L("vats")) for(u32 o:Live("TryKActor")){ static std::map<u32,std::pair<u32,const char*>> cat; u32 mesh=0; Prop p; u32 a; if(Resolve(o,"StaticMeshComponent.StaticMesh",p,a))mesh=Rd<u32>(a); auto& k=cat[o]; if(k.first!=mesh||!mesh){ k.first=mesh; k.second=CarryCat(o); } if(k.second&&L(k.second)){ Hold(o,k.second,"bActorNotGrabbable",1); if(!probeAll&&Removed(k.second)&&!gone.count(o))fresh.push_back(o); } }
   // Birds that work a button: they stay upright, and their signal to press it is cut. Pressing the button by hand has its own signal.
@@ -81,6 +90,7 @@ static void Scan(){ auto L=[&](const char* c){ return locks.count(c)>0; };
   // The Safe-est Way To Travel: the button that switches to Reverse Gravity also plays an animation that lifts the safes, whatever the dimension is.
   if(L("lift")){ static std::unordered_map<u32,bool> known; static int lvl=-1; if(lvl!=LevelNo(PC())){ lvl=LevelNo(PC()); known.clear(); }
     for(u32 o:Live("AirSeqAct_Interp")){ auto i=known.find(o); if(i==known.end()){ std::string n=Path(o); i=known.emplace(o,n.find("try_wingC_02")==0&&n.size()>17&&!n.compare(n.size()-17,17,".SeqAct_Interp_12")).first; } if(i->second)HoldLink(o,"lift","InputLinks",0); } }
+  if(L("ending")) for(u32 o:Live("TrySeqAct_FadeToBlack")){ std::string n=Path(o); for(auto& e:ENDINGS)if(keepEnding!=e[0]&&StepOf(n,e[1],e[2]))HoldLink(o,"ending","InputLinks",0); }
   if(L("dollis")) for(u32 o:Live("TryDolli"))if(InLevel(o)&&IsDolli(o))Hold(o,"dollis","bStallBurping",1); // robot doors only send out robots
   // What a DOLLI makes comes from a script step that puts it at the DOLLI's mouth, not from the DOLLI: close the way into that step.
   if(L("dollis")) for(u32 o:Live("SeqAct_ActorFactory"))if(InLevel(o)&&MadeByDolli(o))HoldLink(o,"dollis","InputLinks",0);
@@ -113,22 +123,25 @@ static void Hints(u32 c){ static DWORD last,start; static int world=-1; static s
   static std::string look; static DWORD since; if(!cat){ look.clear(); return; } if(*cat!=look){ look=*cat; since=t; return; } // look at it for a moment
   if(t-since<500||(said.count(look)&&t-said[look]<45000))return; said[look]=t; Note("Still locked: "+CatName(look)); }
 static void ObjectLocks2(u32 c);
-// "lift" isn't an item of its own: it goes with Reverse Gravity, and nobody outside of this sees it.
-static void ObjectLocks(u32 c){ if(lockedDims.count("ReverseGrav")||locks.count("safes"))locks.insert("lift"); ObjectLocks2(c); locks.erase("lift"); }
-static void ObjectLocks2(u32 c){ static DWORD last; static std::set<std::string> was; DWORD t=GetTickCount(); Prop p; u32 a; static int world=-1; if(WorldNo(c)!=world){ world=WorldNo(c); held.clear(); gone.clear(); fresh.clear(); } // new map, all objects are new
+// "lift" and "ending" aren't items of their own, and nobody outside of this sees them. The lift goes with Reverse Gravity.
+static void ObjectLocks(u32 c){ if(lockedDims.count("ReverseGrav")||locks.count("safes"))locks.insert("lift"); if(cutEndings)locks.insert("ending"); ObjectLocks2(c); locks.erase("lift"); locks.erase("ending"); }
+// The game keeps copies of the level's logic for a restart, and a copy isn't always recognised by what it's connected to. So after an unlock make every wire of that kind whole, wherever it is. A copy that belongs to another lock is cut again once it's in use.
+static void Mend(const std::string& cat){ struct W{ const char *cat,*cls,*list; int n; }; static const W wires[]={{"vats","SeqEvent_Touch","OutputLinks",2},{"beams","SeqEvent_Touch","OutputLinks",2},{"birds","TrySeqEvent_BirdActions","OutputLinks",1},{"dollis","SeqAct_ActorFactory","InputLinks",1}}; int mended=0;
+  for(auto& w:wires)if(cat==w.cat)for(u32 o:Live(w.cls)){ if(!InLevel(o))continue; for(int n=0;n<w.n;n++){ Prop q; u32 at; if(!Resolve(o,std::string(w.list)+"["+std::to_string(n)+"].bDisabled",q,at)||!Get(at,q.mask)||held.count(at)||ShipsCut(o,n))continue; Set(at,q.mask,0); mended++; } } if(mended)Log("unlock %s: mended %d more wires",cat.c_str(),mended); }
+static void ObjectLocks2(u32 c){ static DWORD last; static std::set<std::string> was; DWORD t=GetTickCount(); Prop p; u32 a; static int world=-1; if(WorldNo(c)!=world){ world=WorldNo(c); held.clear(); gone.clear(); back.clear(); fresh.clear(); } // new map, all objects are new
   for(auto i=held.begin();i!=held.end();){ u32 at=i->first; Held& h=i->second; if(!Same(h)){ if(h.list&&Exists(h.obj)){ freed++; if(Get(at,h.mask)!=h.locked)saved++; } i=held.erase(i); continue; }
     if(!locks.count(h.cat)){ Released(at,h); i=held.erase(i); continue; }
     u32 v=Get(at,h.mask); if(v!=h.locked){ h.wanted=v; Set(at,h.mask,h.locked); } ++i; }
-  static bool first=true; if(first){ first=false; Track({"TryKActor","TryWeighingActor","TryButton","TryDimensionReceptacle","TryDolli","TryFracturedMeshActor","TryFan","TryBouncePad","TryShiftInterpActor","SeqEvent_Touch","TryBeamDevice","TryBird","TrySeqEvent_BirdActions","SeqAct_ActorFactory","AirSeqAct_Interp","NxForceFieldGeneric"}); }
+  static bool first=true; if(first){ first=false; Track({"TryKActor","TryWeighingActor","TryButton","TryDimensionReceptacle","TryDolli","TryFracturedMeshActor","TryFan","TryBouncePad","TryShiftInterpActor","SeqEvent_Touch","TryBeamDevice","TryBird","TrySeqEvent_BirdActions","SeqAct_ActorFactory","AirSeqAct_Interp","NxForceFieldGeneric","TrySeqAct_FadeToBlack","TrySeqAct_LevelSelectCallback"}); }
   static int round=-1,lvl=-1; if(LevelNo(c)!=lvl){ lvl=LevelNo(c); inLevel.clear(); } int now=Sweep(); Furniture(c);
   // Something got unlocked: go through everything once more, for copies made since the last look that still have the cut in them.
-  bool less=false; for(auto& x:was)if(!locks.count(x))less=true; if(less){ std::set<std::string> now_=locks; locks.insert(was.begin(),was.end()); SweepAll(); Scan(); locks=now_; was=locks; for(auto i=held.begin();i!=held.end();){ Held& h=i->second; if(locks.count(h.cat)){ ++i; continue; } if(Same(h))Released(i->first,h); i=held.erase(i); } }
+  bool less=false; for(auto& x:was)if(!locks.count(x))less=true; if(less){ std::set<std::string> gone_; for(auto& x:was)if(!locks.count(x))gone_.insert(x); std::set<std::string> now_=locks; locks.insert(was.begin(),was.end()); SweepAll(); Scan(); locks=now_; was=locks; for(auto i=held.begin();i!=held.end();){ Held& h=i->second; if(locks.count(h.cat)){ ++i; continue; } if(Same(h))Released(i->first,h); i=held.erase(i); } for(auto& x:gone_)Mend(x); }
   if(locks.empty()){ was.clear(); return; } if(now!=round||was!=locks){ round=now; was=locks; Scan(); }
   Hints(c);
   if(Resolve(c,"CurrentlyGrabbedObject",p,a))if(u32 o=Rd<u32>(a)){ const char* k=IsA(o,"TryKActor")?CarryCat(o):0; if(k&&locks.count(k)){ blockedGrabs++; Event(std::string("took out of hand: ")+k); CallText(c,"ManualDrop",{}); Hold(o,k,"bActorNotGrabbable",1); } } }
 // Practice mode: which kinds of lockable things does this level have, and which one are you looking at?
 static std::string Probe(u32 c,std::set<std::string>& here){ std::set<std::string> was=locks; for(auto x:CATS)locks.insert(x); probeAll=true; SweepAll(); Scan(); probeAll=false; locks=was; Prop p; u32 a; std::string r;
-  for(auto& k:held)if(k.second.cat!="lift")here.insert(k.second.cat); if(Resolve(c,"Pawn",p,a)&&Rd<u32>(a))if(const std::string* s=LookedAt(c,Rd<u32>(a)))r=*s;
+  for(auto& k:held)if(k.second.cat!="lift"&&k.second.cat!="ending")here.insert(k.second.cat); if(Resolve(c,"Pawn",p,a)&&Rd<u32>(a))if(const std::string* s=LookedAt(c,Rd<u32>(a)))r=*s;
   for(auto i=held.begin();i!=held.end();){ Held& h=i->second; if(locks.count(h.cat)){ ++i; continue; } if(Same(h))Released(i->first,h); i=held.erase(i); } return r; }
 // Birds and buttons can switch the dimension without asking if it's available. Not to a locked one. The rest of the level's logic goes on.
 // The finale (D_02) and the opening switch dimensions by themselves as part of the story: left alone.

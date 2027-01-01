@@ -12,6 +12,7 @@
 !prototype/
 !prototype/ap.h
 !prototype/bridge.cpp
+!prototype/ending.h
 !prototype/levels.h
 !prototype/locks.h
 !prototype/main.cpp

@@ -12,6 +12,7 @@ static void Extend(u32 c,const std::vector<u32>& lists){ const int N=240; Prop p
   for(auto& k:own){ std::vector<u64> v=k.second; u64 end=v.back(); v.pop_back(); const auto& src=k.second.size()>=10?k.second:best; if(src.size()<10)continue; size_t was=v.size(); // level, hallway, level ... level
     for(size_t i=1;v.size()+3<(size_t)N;i=i+2<src.size()-1?i+2:1){ if(!IsHall(Lower(NameAt((u32)&src[i])))||v[v.size()-2]==src[i])continue; v.push_back(src[i]); v.push_back(src[i+1]); } v.push_back(end);
     u32 m=GameMemory(c,(int)v.size()*8); if(!m||!Resolve(k.first,"LevelList",p,a)){ Log("route: no memory for a longer list"); continue; } memcpy((void*)m,v.data(),v.size()*8); TArr n={m,(int)v.size(),(int)v.size()}; *(TArr*)a=n; Log("route: list of %d made %d long",(int)was+1,(int)v.size()); } }
+static std::string walkedOut; // the level whose exit has just closed behind the player
 static void Route(u32 c){ static DWORD last; DWORD t=GetTickCount(); if(t-last<100)return; last=t; Prop p; u32 a;
   static int world=-1; static std::map<std::string,u64> known; static std::vector<u32> lists; static std::string told;
   if(world!=WorldNo(c)){ world=WorldNo(c); known.clear(); lists.clear(); told.clear(); inHall=false; }
@@ -20,7 +21,7 @@ static void Route(u32 c){ static DWORD last; DWORD t=GetTickCount(); if(t-last<1
   if(known.empty())for(u32 s:Instances("LevelStreamingKismet"))if(Resolve(s,"PackageName",p,a))known[Lower(NameAt(a))]=Rd<u64>(a);
   for(u32 o:lists){ if(!Alive(o)){ lists.clear(); return; } u32 cur,next=0,prev=0; if(!Resolve(o,"CurrentLevelStreaming",p,a)||!(cur=Rd<u32>(a)))continue; if(Resolve(o,"NextLevelStreaming",p,a))next=Rd<u32>(a); if(Resolve(o,"PreviousLevelStreaming",p,a))prev=Rd<u32>(a);
     if(!Resolve(o,"LevelList",p,a))return; TArr l=Rd<TArr>(a); if(l.num<4||l.num>400)return; auto at=[&](int i){ return Lower(NameAt(l.data+8*i)); };
-    inHall=IsHall(Lower(PackageOf(cur))); std::string now=Lower(PackageOf(cur)),after=Lower(PackageOf(next)),from,hall;
+    bool was=inHall; inHall=IsHall(Lower(PackageOf(cur))); if(inHall&&!was)for(auto& x:TITLES)if(Lower(x[0])==Lower(PackageOf(prev)))walkedOut=x[0]; std::string now=Lower(PackageOf(cur)),after=Lower(PackageOf(next)),from,hall;
     if(IsHall(now)){ from=Lower(PackageOf(prev)); hall=now; if(!after.empty()){ std::string m; for(auto& x:TITLES)if(Lower(x[0])==after)m=x[0]; if(!m.empty()&&told!=m&&openMaps.count(m)){ told=m; Log("route: hallway %s leads to %s",hall.c_str(),m.c_str()); Note("Next up: "+Title(m)); } return; } } // already chosen
     else { from=now; hall=after; told.clear(); if(!IsHall(hall))return; }
     std::string id; for(auto& x:TITLES)if(Lower(x[0])==from)id=x[0]; if(id.empty())return;
