@@ -5,10 +5,12 @@
 //   ap say "<text>"                   message on screen
 //   ap poll                           results of all levels and collectibles, for the client to turn into checks
 //   ap kill "<text>"                  DeathLink: someone else died, so the player dies too as soon as that is possible
+//   ap players "<name>" ...          the other players in the multiworld, all of them every time
 //   ap stop                           back to normal play
 extern const wchar_t* UserDir();
 static const bool practice=getenv("QCAP_PRACTICE")!=0;
 static std::set<std::string> openMaps,todoMaps,readyMaps; static std::map<std::string,std::string> mapChecks; /* per level the checks it has: f, c, t, s for finish, collectible, time, shifts; a capital is done */ static std::string apKey; static std::string lastItem; static DWORD itemAt;
+static std::vector<std::string> players; // names of the others
 static std::string goalMap; static int juice,juiceNeed,juiceAll; // the final level, and the Science Juice that opens it
 static std::set<std::string> Split(const std::string& s){ std::set<std::string> r; std::stringstream ss(s); std::string x; while(std::getline(ss,x,','))if(!x.empty()&&x!="-")r.insert(x); return r; }
 static std::string MapOf(u32 c,int id){ static std::map<int,std::string> known; auto i=known.find(id); if(i!=known.end())return i->second; std::string n=Unquote(CallText(c,"GetLevelNameByID",{std::to_string(id)})); if(!n.empty())known[id]=n; return n; }
@@ -31,6 +33,7 @@ static std::string Ap(const std::vector<std::string>& w){ u32 c=PC(); if(!c)retu
   if(k=="goal"&&w.size()>5){ goalMap=w[2]; juice=atoi(w[3].c_str()); juiceNeed=atoi(w[4].c_str()); juiceAll=atoi(w[5].c_str()); return "ok"; }
   if(practice&&k!="poll"&&k!="state"&&k!="stop")return Practice(c,w);
   if(k=="poll")return Poll(c);
+  if(k=="players"){ players.assign(w.begin()+2,w.end()); return "ok"; } // the other players, for the lines on the death screen
   if(k=="kill"&&w.size()>2){ killText=w[2]; return "ok"; }
   if(k=="stop"){ ap=false; lockedDims.clear(); locks.clear(); return "ok"; }
   return "?"; }

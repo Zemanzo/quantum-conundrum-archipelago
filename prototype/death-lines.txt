@@ -3,7 +3,11 @@
 # One line each. Start with a number and a colon to choose the number, or leave them out to get a random number that the game doesn't use:
 #   42: Your text here.
 #   Your text here.
-# About 55 characters fit on one line of the screen, and about 400 in total (300 in capitals). Anything after that is cut off.
+# Write {player} where the name of a random other player in the multiworld should go. It's a new pick at every death:
+#   1337: Getting {player} out of BK.
+# Lines with {player} are skipped when there are no other players, or when the Archipelago client hasn't been connected yet.
+#
+# About 55 characters fit on one line of the screen, and about 400 in total (300 in capitals). Names count too. Anything after that is cut off.
 # Long lines move the text above them up. Lines that start with # are ignored.
 #
 # This list is built into the mod. To try out changes without building it, put a copy of this file next to the mod, in Binaries\Win32 of the game.

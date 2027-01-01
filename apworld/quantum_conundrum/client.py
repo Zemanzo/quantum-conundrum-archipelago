@@ -3,11 +3,12 @@ import asyncio
 from collections.abc import Sequence
 
 from CommonClient import ClientCommandProcessor, CommonContext, get_base_parser, gui_enabled, handle_url_arg, logger, server_loop
-from NetUtils import ClientStatus
+from NetUtils import ClientStatus, SlotType
 from Utils import async_start
 
 from .checks import JUICE, check_letters, count_deaths, find_checks, levels_with_checks, ready_levels, wanted_state
 from .items import GAME
+from .names import name_for_game
 from .locations import location_name_to_id
 
 MOD_PORT = 38200
@@ -94,6 +95,18 @@ class QCContext(CommonContext):
     def game_text(text: str) -> str:
         return " ".join(text.replace('"', "'").split()).encode("ascii", "replace").decode()[:110]
 
+    def other_players(self) -> list[str]:
+        """The names of the other real players, for the {player} in the lines on the death screen."""
+        names = []
+        for slot, info in self.slot_info.items():
+            if slot not in (0, self.slot) and info.type == SlotType.player:  # 0 is the server
+                # with an alias, the server makes it "alias (name)"
+                alias = self.player_names.get(slot, info.name).removesuffix(f" ({info.name})")
+                name = name_for_game(alias) or name_for_game(info.name)
+                if name:
+                    names.append(name)
+        return sorted(set(names))
+
     def item_list(self) -> list[str]:
         return [self.item_names.lookup_in_game(item.item) for item in self.items_received]
 
@@ -121,7 +134,7 @@ class QCContext(CommonContext):
     async def play(self, ask) -> None:
         """One connection to the mod. ask() sends a command and returns its answer."""
         started = ""
-        shown_state = shown_goal = None
+        shown_state = shown_goal = shown_players = None
         self.deaths, self.killed_by = None, ""
         while not self.exit_event.is_set():
             if self.server and self.slot and self.slot_data:
@@ -131,7 +144,7 @@ class QCContext(CommonContext):
                     if answer not in ("new", "same"):  # no player yet, the game is still starting
                         await asyncio.sleep(1)
                         continue
-                    started, shown_state, shown_goal = key, None, None
+                    started, shown_state, shown_goal, shown_players = key, None, None, None
                     self.game_ready = True
                     if self.death_link is None:
                         self.death_link = bool(self.slot_data.get("death_link"))
@@ -150,6 +163,9 @@ class QCContext(CommonContext):
                     goal = f"ap goal {final.map} {have} {need} {self.slot_data['science_juice_total']}"
                     if goal != shown_goal and await ask(goal):
                         shown_goal = goal
+                players = self.other_players()
+                if players != shown_players and await ask(" ".join(["ap players"] + [f'"{name}"' for name in players])) == "ok":
+                    shown_players = players
                 if self.announced >= 0:
                     juice = self.item_list()[:self.announced].count(JUICE)
                     for item in self.items_received[self.announced:]:
@@ -189,7 +205,7 @@ class QCContext(CommonContext):
                 reader, writer = await asyncio.open_connection("127.0.0.1", self.mod_port)
 
                 async def ask(line: str) -> str:
-                    writer.write((line + "\n").encode("latin-1"))
+                    writer.write((line + "\n").encode("utf-8"))
                     await writer.drain()
                     lines = []
                     while True:
