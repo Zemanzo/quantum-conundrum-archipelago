@@ -96,5 +96,5 @@ To remove the APWorld, delete `quantum_conundrum.apworld` from `custom_worlds`.
 
 ## Credits
 This mod is not affiliated with the makers of Quantum Conundrum or with Archipelago. The code is under the MIT License, see LICENSE.txt in the zip.
-The six circles in the main menu and in the client's icon follow the Archipelago logo, (c) 2022 by Krista Corkos and Christopher Wilson, CC BY-NC 4.0
-(https://creativecommons.org/licenses/by-nc/4.0/). They were changed to fit the menu, and got symbols and darker colors in the icon.
+The six circles in the main menu follow the Archipelago logo, (c) 2022 by Krista Corkos and Christopher Wilson, CC BY-NC 4.0
+(https://creativecommons.org/licenses/by-nc/4.0/). They were changed to fit the menu.

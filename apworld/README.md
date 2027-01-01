@@ -1,7 +1,7 @@
 # Quantum Conundrum for Archipelago (early version)
 - `quantum_conundrum/`: the world. `python build.py` packs `quantum_conundrum.apworld`.
 - `quantum_conundrum/data.py` is generated: `python tools/make_data.py tools/levels.json <TryGame folder>`.
-- `quantum_conundrum/icon.png` is the client's icon in the Launcher, made from `tools/icon.svg` at 256 x 256. We drew it ourselves: it follows the Archipelago logo (see the license in the main README) and holds no files from the game.
+- `quantum_conundrum/icon.png` is the client's icon in the Launcher, made from `tools/icon.svg` at 256 x 256. We drew it ourselves, it holds nothing from the game.
 - Test it in `../testap`, a copy of the Archipelago generator: `bash gen.sh <name> "<yaml lines>" <seeds>`.
 
 Lockable things are listed in `quantum_conundrum/locks.py`: each has its own item and YAML option. A seed starts with three
