@@ -88,7 +88,7 @@ static void Watch(u32 c){ static DWORD last; DWORD t=GetTickCount(); if(t-last<2
   if(now.empty())return; if(primed) for(auto& k:now) if(seen.count(k.first)&&seen[k.first]!=k.second) { Event(k.first+": "+seen[k.first]+" -> "+k.second); std::string f=k.first; size_t e=f.rfind(" BestTime");
     if(ap)continue; if(f.find("collectible ")==0&&k.second=="true") Note("Collectible found!"); else if(e!=std::string::npos&&k.second!="0"){ std::string l=f.substr(0,e); char t[160]; sprintf(t,"Finished %s in %.1f seconds, best shifts %s",Title(l.substr(6)).c_str(),atof(k.second.c_str()),now[l+" LeastShiftsUsed"].c_str()); Note(t); } } seen=now; primed=true; }
 
-static std::string Press(char k); static void Note(const std::string& s); static std::string Ap(const std::vector<std::string>& w);
+static std::string LogoTest(const std::vector<std::string>& w); static std::string Press(char k); static void Note(const std::string& s); static std::string Ap(const std::vector<std::string>& w);
 static std::string Run(const std::string& line){ std::vector<std::string> w; { std::string cur; bool qt=false,any=false; for(char ch:line){ if(ch=='"'){qt=!qt;any=true;} else if(ch==' '&&!qt){ if(any||!cur.empty())w.push_back(cur); cur.clear(); any=false; } else cur+=ch; } if(any||!cur.empty())w.push_back(cur); }
   if(w.empty())return ""; char b[64]; std::string r;
   if(w[0]=="inst"&&w.size()>1){ auto v=Instances(w[1].c_str()); r=std::to_string(v.size()); for(size_t i=0;i<v.size()&&i<300;i++){ sprintf(b,"\n@%x ",v[i]); r+=b+ClassName(v[i])+" "+Path(v[i])+(w.size()>2?" mesh="+MeshOf(v[i]):""); } return r; }
@@ -98,6 +98,7 @@ static std::string Run(const std::string& line){ std::vector<std::string> w; { s
   if(w[0]=="fake"&&w.size()>3){ fakeX=(float)atof(w[1].c_str()); fakeY=(float)atof(w[2].c_str()); fakeKey=atoi(w[3].c_str()); return "ok"; }
   if(w[0]=="freed")return std::to_string(freed)+" fields in freed lists, "+std::to_string(saved)+" already used for something else";
   if(w[0]=="drawn"){ std::string s; for(auto& l:drawn)s+=l+"\n"; return s; }
+  if(w[0]=="logo"&&w.size()>4)return LogoTest(w);
   if(w[0]=="call"&&w.size()>2){ u32 o=Target(w[1]); if(!o)return "no object"; return CallText(o,w[2],std::vector<std::string>(w.begin()+3,w.end())); }
   if(w[0]=="fire"&&w.size()>2){ u32 o=Target(w[1]); if(!o)return "no object"; return CallText(o,w[2],std::vector<std::string>(w.begin()+3,w.end()),true); } // like call, but through the hook, as the game does it
   if(w[0]=="lock"&&w.size()>1){ if(IsCat(w[1]))locks.insert(w[1]); else lockedDims.insert(w[1]); return "locked "+w[1]; }
