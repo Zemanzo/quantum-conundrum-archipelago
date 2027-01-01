@@ -16,3 +16,10 @@
 # How often one of these shows up instead of one of the game's own lines, in percent.
 chance: 10
 
+247: Be on time for daily WOW ers / / / / chrisWOW chrisWOW chrisWOW chrisWOW chrisWOW chrisWOW WOW WOW WOW WOW WOW WOW WOWOWOWOWOWOWOWOWOWOWOWOWOWOWOW chrisWOW x247chWOW
+Getting {player} out of BK.
+Receiving your go-mode item from {player}.
+Buying a hint and learning your item is in the most miserable location in someone else's game.
+Forgetting a Sphere 1 item.
+Hearing Clique activate.
+Being deathlinked by {player}. Because you beat them to it.
